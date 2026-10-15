@@ -48,12 +48,14 @@ li.item.done{opacity:.55}
 #toast{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom,0));max-width:488px;margin:auto;background:var(--ink);color:var(--bg);
  padding:12px 16px;border-radius:14px;display:none;z-index:9}
 .hidden{display:none}
+.opt{display:flex;gap:8px;align-items:center;margin-top:16px;color:var(--mute);font-size:.85rem}
+.opt input{width:auto}
 </style>
 </head>
 <body>
 <main>
   <h1>نادج‌میت</h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۳</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۴</p>
 
   <section class="rec">
     <button id="mic" aria-label="شروع ضبط صدا">🎙</button>
@@ -82,6 +84,7 @@ li.item.done{opacity:.55}
   <h2>انجام‌شده</h2>
   <ul id="past"></ul>
 
+  <label class="opt hidden" id="muteRow"><input type="checkbox" id="mutebeep"> بی‌صدا کردن بوق ضبط (آزمایشی)</label>
   <div class="bar">
     <button class="btn alt" id="notif">فعال‌سازی اعلان</button>
     <button class="btn alt hidden" id="install">نصب اپلیکیشن</button>
@@ -91,9 +94,17 @@ li.item.done{opacity:.55}
 
 <script>
 const $ = s => document.querySelector(s);
+const dbg = m => { const h = document.querySelector('#hint'); if (h) h.textContent = 'خطا: ' + m; };
+window.addEventListener('error', e => dbg(e.message));
+window.addEventListener('unhandledrejection', e => dbg((e.reason && e.reason.message) || e.reason));
 const CAP = window.Capacitor, NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform()), P = NATIVE ? CAP.Plugins : {};
-const BM = NATIVE ? CAP.registerPlugin('BeepMute') : null;
-const beepMute = on => { try { if (BM) BM[on ? 'mute' : 'unmute']().catch(() => {}); } catch(e){} };
+let BM = null;
+const muteOn = () => { try { return localStorage.getItem('nudgemate.mute') === '1'; } catch(e){ return false; } };
+const beepMute = on => { try {
+  if (!NATIVE || !muteOn()) return;
+  if (!BM) BM = CAP.registerPlugin('BeepMute');
+  BM[on ? 'mute' : 'unmute']().catch(() => {});
+} catch(e){} };
 const nid = id => Math.floor(Number(id) % 2147483647);
 const KEY = 'nudgemate.v1';
 let items = [];
@@ -283,7 +294,7 @@ async function nativeStart(){
     });
     uiOn();
     await S.start(opts);
-  } catch(e){ beepMute(false); wantOn = false; uiOff(); $('#hint').textContent = 'ضبط انجام نشد. دوباره امتحان کنید.'; }
+  } catch(e){ beepMute(false); wantOn = false; uiOff(); $('#hint').textContent = 'ضبط انجام نشد: ' + ((e && (e.message || e.code)) || e); }
 }
 async function nativeSchedule(it){
   if (!NATIVE) return;
@@ -298,6 +309,10 @@ async function nativeSchedule(it){
 async function nativeCancel(id){ if (NATIVE) try { await P.LocalNotifications.cancel({notifications:[{id:nid(id)}]}); } catch(e){} }
 
 $('#when').value = toLocalInput(new Date(Date.now()+3600e3));
+if (NATIVE){
+  $('#muteRow').classList.remove('hidden'); $('#mutebeep').checked = muteOn();
+  $('#mutebeep').onchange = e => { try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} toast(e.target.checked ? 'روشن شد. اگر ضبط مشکل پیدا کرد، خاموشش کنید.' : 'خاموش شد.'); };
+}
 beepMute(false);
 render();
 </script>
