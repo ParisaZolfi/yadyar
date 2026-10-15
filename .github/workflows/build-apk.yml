@@ -5,17 +5,70 @@ on:
   workflow_dispatch:
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: npx cap add android
       - name: Allow speech recognition service (Android 11+)
         run: sed -i 's#</manifest>#    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: Add BeepMute plugin (silences recognizer start/stop beeps)
+        run: |
+          D=android/app/src/main/java/ir/nudgemate/app
+          mkdir -p $D
+          cat > $D/BeepMutePlugin.java <<'JAVA'
+          package ir.nudgemate.app;
+
+          import android.content.Context;
+          import android.media.AudioManager;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "BeepMute")
+          public class BeepMutePlugin extends Plugin {
+              private static final int[] STREAMS = {
+                  AudioManager.STREAM_NOTIFICATION,
+                  AudioManager.STREAM_SYSTEM,
+                  AudioManager.STREAM_MUSIC
+              };
+
+              private void apply(int direction) {
+                  AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+                  for (int s : STREAMS) {
+                      try { am.adjustStreamVolume(s, direction, 0); } catch (Exception e) { }
+                  }
+              }
+
+              @PluginMethod
+              public void mute(PluginCall call) { apply(AudioManager.ADJUST_MUTE); call.resolve(); }
+
+              @PluginMethod
+              public void unmute(PluginCall call) { apply(AudioManager.ADJUST_UNMUTE); call.resolve(); }
+
+              @Override
+              protected void handleOnPause() { apply(AudioManager.ADJUST_UNMUTE); }
+          }
+          JAVA
+          cat > $D/MainActivity.java <<'JAVA'
+          package ir.nudgemate.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(BeepMutePlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
