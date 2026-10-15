@@ -53,7 +53,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1>نادج‌میت</h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه.</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۲</p>
 
   <section class="rec">
     <button id="mic" aria-label="شروع ضبط صدا">🎙</button>
@@ -236,7 +236,7 @@ setInterval(() => { const now=Date.now(); items.filter(i=>!i.done && !i.fired &&
 let deferred = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#install').classList.remove('hidden'); });
 $('#install').onclick = async () => { if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#install').classList.add('hidden'); };
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 
 /* ---------- حالت نصبی (اندروید): صدا و اعلان بومی ---------- */
