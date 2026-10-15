@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>نادج‌میت | یادآور صوتی</title>
+<style>
+:root{--ink:#14213D;--bg:#EEF2F7;--card:#fff;--accent:#0E9F8E;--warn:#E8912D;--mute:#6B7A93;--line:#D9E0EA;
+ --r:18px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0)}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1626;--card:#17233A;--ink:#EAF0FA;--mute:#93A3BD;--line:#26364F}}
+*{box-sizing:inherit}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;line-height:1.7;
+ padding-bottom:calc(24px + env(safe-area-inset-bottom,0))}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:8px 0 2px}
+.sub{color:var(--mute);margin:0 0 20px;font-size:.92rem}
+.rec{display:flex;flex-direction:column;align-items:center;gap:10px;margin:18px 0 8px}
+#mic{width:112px;height:112px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:2.6rem;cursor:pointer;
+ position:relative;box-shadow:0 8px 22px rgba(14,159,142,.35)}
+#mic:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--warn);outline-offset:3px}
+#mic.on{background:#D64545;animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(214,69,69,.55)}100%{box-shadow:0 0 0 26px rgba(214,69,69,0)}}
+@media (prefers-reduced-motion:reduce){#mic.on{animation:none}}
+#hint{color:var(--mute);font-size:.9rem;text-align:center;min-height:1.6em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
+label{display:block;font-size:.85rem;color:var(--mute);margin:8px 0 3px}
+input,select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.row{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;padding:11px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:#fff}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+h2{font-size:1rem;margin:26px 0 6px}
+ul{list-style:none;margin:0;padding:0}
+li.item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
+li.item .t{flex:1}
+li.item .t b{display:block}
+li.item small{color:var(--mute)}
+li.item.late small{color:var(--warn)}
+li.item.done{opacity:.55}
+.x{background:none;border:0;color:var(--mute);font-size:1.3rem;cursor:pointer;padding:4px 8px}
+.empty{color:var(--mute);text-align:center;padding:18px 0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.bar button{flex:1;min-width:130px}
+#toast{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom,0));max-width:488px;margin:auto;background:var(--ink);color:var(--bg);
+ padding:12px 16px;border-radius:14px;display:none;z-index:9}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>نادج‌میت</h1>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه.</p>
+
+  <section class="rec">
+    <button id="mic" aria-label="شروع ضبط صدا">🎙</button>
+    <div id="hint" aria-live="polite">برای شروع بزن و بگو: «فردا ساعت ۵ عصر دارو بخورم»</div>
+  </section>
+
+  <section class="card" id="form">
+    <label for="title">متن یادآور</label>
+    <input id="title" placeholder="مثلاً: زنگ زدن به مادر">
+    <label for="when">زمان یادآوری</label>
+    <input id="when" type="datetime-local">
+    <label for="rep">تکرار</label>
+    <select id="rep">
+      <option value="">بدون تکرار</option>
+      <option value="day">هر روز</option>
+      <option value="week">هر هفته</option>
+    </select>
+    <div class="row">
+      <button class="btn" id="save">ذخیره یادآور</button>
+      <button class="btn alt" id="clear">پاک کردن فرم</button>
+    </div>
+  </section>
+
+  <h2>یادآورهای پیش‌رو</h2>
+  <ul id="upcoming"></ul>
+  <h2>انجام‌شده</h2>
+  <ul id="past"></ul>
+
+  <div class="bar">
+    <button class="btn alt" id="notif">فعال‌سازی اعلان</button>
+    <button class="btn alt hidden" id="install">نصب اپلیکیشن</button>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const CAP = window.Capacitor, NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform()), P = NATIVE ? CAP.Plugins : {};
+const nid = id => Math.floor(Number(id) % 2147483647);
+const KEY = 'nudgemate.v1';
+let items = [];
+try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { items = []; }
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
+
+/* ---------- ابزارهای کمکی ---------- */
+const faDigits = '۰۱۲۳۴۵۶۷۸۹', arDigits = '٠١٢٣٤٥٦٧٨٩';
+const normDigits = s => s.replace(/[۰-۹]/g, d => faDigits.indexOf(d)).replace(/[٠-٩]/g, d => arDigits.indexOf(d));
+const fmt = ts => new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'}).format(new Date(ts));
+const toLocalInput = d => { const p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',3500); }
+
+/* ---------- تشخیص زمان از متن فارسی ---------- */
+function parseWhen(raw){
+  const text = normDigits(raw).replace(/[‌]/g,' ');
+  const now = new Date(); let d = new Date(now); let found = false;
+
+  let m = text.match(/(\d+)\s*(دقیقه|ساعت|روز)\s*(دیگه|دیگر|بعد)/);
+  if (m){ const n=+m[1]; if(m[2]==='دقیقه') d.setMinutes(d.getMinutes()+n); else if(m[2]==='ساعت') d.setHours(d.getHours()+n); else d.setDate(d.getDate()+n); return {date:d, ok:true}; }
+  if (/نیم\s*ساعت\s*(دیگه|دیگر|بعد)/.test(text)){ d.setMinutes(d.getMinutes()+30); return {date:d, ok:true}; }
+
+  let dayShift = null;
+  if (/پس\s*فردا/.test(text)) dayShift = 2; else if (/فردا/.test(text)) dayShift = 1; else if (/امروز/.test(text)) dayShift = 0;
+  if (dayShift !== null){ d.setDate(d.getDate()+dayShift); found = true; }
+
+  m = text.match(/ساعت\s*(\d{1,2})(?:\s*[:٫]\s*(\d{2}))?(?:\s*و\s*(\d{1,2})\s*دقیقه|\s*و\s*(نیم)|\s*و\s*(ربع))?/);
+  if (m){
+    let h=+m[1], min = m[2]?+m[2]: m[3]?+m[3]: m[4]?30: m[5]?15:0;
+    const pm = /(عصر|شب|بعد\s*از\s*ظهر|بعدازظهر)/.test(text), noon = /ظهر/.test(text) && !pm, am = /صبح/.test(text);
+    if (pm && h<12) h+=12; else if (noon && h<7) h+=12; else if (am && h===12) h=0;
+    d.setHours(h, min, 0, 0); found = true;
+    if (dayShift === null && d <= now) d.setDate(d.getDate()+1);
+  } else if (found){ d.setHours(9,0,0,0); }
+  return {date:d, ok:found};
+}
+
+/* ---------- ضبط صدا و تبدیل به متن ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+$('#mic').onclick = () => {
+  if (NATIVE) return nativeListen();
+  if (!SR){ $('#hint').textContent = 'مرورگر شما تبدیل صدا به متن را پشتیبانی نمی‌کند. متن را دستی بنویسید (کروم/سافاری پیشنهاد می‌شود).'; $('#title').focus(); return; }
+  if (listening){ rec.stop(); return; }
+  rec = new SR(); rec.lang = 'fa-IR'; rec.interimResults = true; rec.continuous = false;
+  rec.onstart = () => { listening = true; $('#mic').classList.add('on'); $('#mic').setAttribute('aria-label','توقف ضبط'); $('#hint').textContent = 'در حال گوش دادن…'; };
+  rec.onresult = e => { let s=''; for (const r of e.results) s += r[0].transcript; $('#hint').textContent = '«' + s + '»'; rec.last = s; };
+  rec.onerror = e => { $('#hint').textContent = e.error === 'not-allowed' ? 'دسترسی میکروفون داده نشده. در تنظیمات مرورگر اجازه بدهید.' : 'ضبط انجام نشد. دوباره امتحان کنید.'; };
+  rec.onend = () => {
+    listening = false; $('#mic').classList.remove('on'); $('#mic').setAttribute('aria-label','شروع ضبط صدا');
+    if (rec.last){ fillFrom(rec.last); }
+  };
+  rec.last = ''; rec.start();
+};
+function fillFrom(text){
+  const r = parseWhen(text);
+  const title = text.replace(/(پس\s*فردا|فردا|امروز)/g,'').replace(/ساعت\s*[\d۰-۹]+(\s*[:٫]\s*[\d۰-۹]+)?(\s*و\s*(نیم|ربع|[\d۰-۹]+\s*دقیقه))?/g,'')
+    .replace(/(صبح|ظهر|عصر|شب|بعد\s*از\s*ظهر)/g,'').replace(/[\d۰-۹]+\s*(دقیقه|ساعت|روز)\s*(دیگه|دیگر|بعد)/g,'').replace(/\s+/g,' ').trim() || text;
+  $('#title').value = title;
+  $('#when').value = toLocalInput(r.date);
+  $('#hint').textContent = r.ok ? 'زمان تشخیص داده شد. اگر درست است ذخیره کنید.' : 'زمان را متوجه نشدم. لطفاً زمان را خودتان انتخاب کنید.';
+}
+
+/* ---------- ذخیره و نمایش ---------- */
+$('#save').onclick = () => {
+  const title = $('#title').value.trim(), when = $('#when').value;
+  if (!title) return toast('متن یادآور را بنویسید یا بگویید.');
+  if (!when) return toast('زمان یادآوری را انتخاب کنید.');
+  const it = {id: Date.now(), title, ts: new Date(when).getTime(), rep: $('#rep').value, done:false, fired:false};
+  items.push(it); nativeSchedule(it);
+  persist(); resetForm(); render(); toast('یادآور ذخیره شد.');
+};
+$('#clear').onclick = resetForm;
+function resetForm(){ $('#title').value=''; $('#when').value=''; $('#rep').value=''; $('#hint').textContent='برای شروع بزن و بگو: «فردا ساعت ۵ عصر دارو بخورم»'; }
+
+function render(){
+  const up = items.filter(i=>!i.done).sort((a,b)=>a.ts-b.ts), past = items.filter(i=>i.done).sort((a,b)=>b.ts-a.ts).slice(0,15);
+  const row = i => `<li class="item ${i.done?'done':''} ${!i.done&&i.ts<Date.now()?'late':''}">
+    <input type="checkbox" style="width:22px" aria-label="انجام شد" ${i.done?'checked':''} data-done="${i.id}">
+    <div class="t"><b>${esc(i.title)}</b><small>${fmt(i.ts)}${i.rep?' · تکرار':''}${!i.done&&i.ts<Date.now()?' · گذشته':''}</small></div>
+    <button class="x" aria-label="حذف" data-del="${i.id}">×</button></li>`;
+  $('#upcoming').innerHTML = up.map(row).join('') || '<li class="empty">یادآوری ثبت نشده. دکمهٔ میکروفون را بزنید.</li>';
+  $('#past').innerHTML = past.map(row).join('') || '<li class="empty">هنوز چیزی انجام نشده.</li>';
+}
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.addEventListener('click', e => {
+  const del = e.target.dataset.del, done = e.target.dataset.done;
+  if (del){ nativeCancel(del); items = items.filter(i=>i.id!=del); persist(); render(); }
+  if (done){ const it = items.find(i=>i.id==done); if(it){ it.done = e.target.checked; if (it.done) nativeCancel(it.id); persist(); render(); } }
+});
+
+/* ---------- اعلان ---------- */
+$('#notif').onclick = async () => {
+  if (NATIVE){ const r = await P.LocalNotifications.requestPermissions(); return toast(r.display === 'granted' ? 'اعلان فعال شد.' : 'اعلان فعال نشد. از تنظیمات گوشی اجازه دهید.'); }
+  if (!('Notification' in window)) return toast('این مرورگر اعلان را پشتیبانی نمی‌کند.');
+  const p = await Notification.requestPermission();
+  toast(p === 'granted' ? 'اعلان فعال شد.' : 'اعلان فعال نشد. از تنظیمات مرورگر اجازه دهید.');
+};
+function beep(){ try{ const c=new (window.AudioContext||window.webkitAudioContext)(), o=c.createOscillator(), g=c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value=880; g.gain.value=.15; o.start(); setTimeout(()=>{o.stop();c.close();},450);}catch(e){} }
+async function fire(it){
+  it.fired = true;
+  beep(); toast('⏰ ' + it.title);
+  if (!NATIVE && 'Notification' in window && Notification.permission === 'granted'){
+    try { const reg = await navigator.serviceWorker.getRegistration(); reg ? reg.showNotification('نادج‌میت', {body: it.title, icon:'icons/icon-192.png', tag:String(it.id)}) : new Notification('نادج‌میت',{body:it.title}); } catch(e){}
+  }
+  if (it.rep){ const step = it.rep==='day'?864e5:6048e5; const n = {...it, id:Date.now()+Math.random(), fired:false, ts:it.ts+step}; while(n.ts<=Date.now()) n.ts+=step; it.done = true; items.push(n); }
+  persist(); render();
+}
+setInterval(() => { const now=Date.now(); items.filter(i=>!i.done && !i.fired && i.ts<=now).forEach(fire); }, 10000);
+
+/* ---------- نصب و آفلاین ---------- */
+let deferred = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#install').classList.remove('hidden'); });
+$('#install').onclick = async () => { if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#install').classList.add('hidden'); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+
+/* ---------- حالت نصبی (اندروید): صدا و اعلان بومی ---------- */
+async function nativeListen(){
+  const S = P.SpeechRecognition;
+  if (listening){ try { await S.stop(); } catch(e){} return; }
+  try {
+    const perm = await S.requestPermissions();
+    if (perm.speechRecognition !== 'granted'){ $('#hint').textContent = 'دسترسی میکروفون داده نشده. از تنظیمات گوشی اجازه دهید.'; return; }
+    let last = '';
+    await S.removeAllListeners();
+    S.addListener('partialResults', d => { last = (d.matches || [])[0] || last; $('#hint').textContent = '«' + last + '»'; });
+    S.addListener('listeningState', d => { if (d.status === 'stopped'){ listening = false; $('#mic').classList.remove('on'); if (last) fillFrom(last); } });
+    listening = true; $('#mic').classList.add('on'); $('#hint').textContent = 'در حال گوش دادن…';
+    await S.start({language:'fa-IR', partialResults:true, popup:false, maxResults:1});
+  } catch(e){ listening = false; $('#mic').classList.remove('on'); $('#hint').textContent = 'ضبط انجام نشد. دوباره امتحان کنید.'; }
+}
+async function nativeSchedule(it){
+  if (!NATIVE) return;
+  try {
+    const perm = await P.LocalNotifications.requestPermissions();
+    if (perm.display !== 'granted') return toast('برای اعلان، اجازهٔ نوتیفیکیشن را بدهید.');
+    const schedule = {at:new Date(it.ts), allowWhileIdle:true};
+    if (it.rep) schedule.every = it.rep;
+    await P.LocalNotifications.schedule({notifications:[{id:nid(it.id), title:'نادج‌میت', body:it.title, schedule}]});
+  } catch(e){}
+}
+async function nativeCancel(id){ if (NATIVE) try { await P.LocalNotifications.cancel({notifications:[{id:nid(id)}]}); } catch(e){} }
+
+$('#when').value = toLocalInput(new Date(Date.now()+3600e3));
+render();
+</script>
+</body>
+</html>

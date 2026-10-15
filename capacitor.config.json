@@ -1,0 +1,6 @@
+{
+  "appId": "ir.nudgemate.app",
+  "appName": "نادج‌میت",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
