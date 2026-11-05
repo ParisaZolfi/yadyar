@@ -1,6 +1,8 @@
 {
   "appId": "ir.nudgemate.app",
-  "appName": "نادج‌میت",
+  "appName": "Yad Yar",
   "webDir": "www",
-  "server": { "androidScheme": "https" }
+  "server": {
+    "androidScheme": "https"
+  }
 }

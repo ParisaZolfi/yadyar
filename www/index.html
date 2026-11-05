@@ -3,62 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14213D">
+<meta name="theme-color" content="#FFDCCD">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<title>نادج‌میت | یادآور صوتی</title>
+<title>Yad Yar | یادآور صوتی</title>
 <style>
-:root{--ink:#14213D;--bg:#EEF2F7;--card:#fff;--accent:#0E9F8E;--warn:#E8912D;--mute:#6B7A93;--line:#D9E0EA;
+:root{--ink:#26106B;--bg:#FFEDE4;--card:#FFFFFF;--accent:#E9573F;--accent-d:#C23F29;--soft:#FFD9CA;--mute:#6A5C92;--line:#F6D2C5;
  --r:18px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0)}
-@media (prefers-color-scheme:dark){:root{--bg:#0E1626;--card:#17233A;--ink:#EAF0FA;--mute:#93A3BD;--line:#26364F}}
 *{box-sizing:inherit}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;line-height:1.7;
- padding-bottom:calc(24px + env(safe-area-inset-bottom,0))}
+body{background:#FFEDE4 linear-gradient(180deg,#FFDCCD 0,#FFEDE4 260px,#FFF6F1 100%) no-repeat;min-height:100vh;color:var(--ink);
+ font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;line-height:1.7;padding-bottom:calc(24px + env(safe-area-inset-bottom,0))}
 main{max-width:520px;margin:0 auto;padding:16px}
-h1{font-size:1.3rem;margin:8px 0 2px}
-.sub{color:var(--mute);margin:0 0 20px;font-size:.92rem}
-.rec{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;gap:10px;margin:18px 0 8px}
-#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;width:112px;height:112px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:2.6rem;cursor:pointer;
- position:relative;box-shadow:0 8px 22px rgba(14,159,142,.35)}
-#mic:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--warn);outline-offset:3px}
-#mic.on{background:#D64545;animation:pulse 1.2s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(214,69,69,.55)}100%{box-shadow:0 0 0 26px rgba(214,69,69,0)}}
+h1{margin:4px 0 0;text-align:center;line-height:0}
+h1 img{height:128px;max-width:80%;object-fit:contain}
+.sub{color:var(--mute);margin:6px 0 8px;font-size:.92rem;text-align:center}
+.rec{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;gap:10px;margin:14px 0 8px}
+#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;
+ width:112px;height:112px;border-radius:50%;border:0;background:linear-gradient(145deg,#F77C63,#E4503A);color:#fff;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 10px 24px rgba(233,87,63,.38)}
+#mic svg{width:54px;height:54px;pointer-events:none}
+#mic:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#mic.on{background:linear-gradient(145deg,#3B2790,#26106B);animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(233,87,63,.6)}100%{box-shadow:0 0 0 26px rgba(233,87,63,0)}}
 @media (prefers-reduced-motion:reduce){#mic.on{animation:none}}
 #hint{color:var(--mute);font-size:.9rem;text-align:center;min-height:1.6em}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0;box-shadow:0 4px 14px rgba(38,16,107,.06)}
 label{display:block;font-size:.85rem;color:var(--mute);margin:8px 0 3px}
-input,select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+input,select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#FFF8F5;color:var(--ink);font:inherit}
+input:focus,select:focus{border-color:var(--ink)}
 .row{display:flex;gap:8px;margin-top:12px}
-.btn{flex:1;padding:11px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:#fff}
-.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
-h2{font-size:1rem;margin:26px 0 6px}
+.btn{flex:1;padding:11px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer;background:var(--ink);color:#fff}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid #E6BBAB}
+h2{font-size:1rem;margin:26px 0 6px;color:var(--ink);border-inline-start:4px solid var(--accent);padding-inline-start:8px}
 ul{list-style:none;margin:0;padding:0}
 li.item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
+li.item input[type=checkbox]{accent-color:var(--ink)}
 li.item .t{flex:1}
 li.item .t b{display:block}
 li.item small{color:var(--mute)}
-li.item.late small{color:var(--warn)}
+li.item.late small{color:var(--accent-d)}
 li.item.done{opacity:.55}
 .x{background:none;border:0;color:var(--mute);font-size:1.3rem;cursor:pointer;padding:4px 8px}
 .empty{color:var(--mute);text-align:center;padding:18px 0}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
 .bar button{flex:1;min-width:130px}
-#toast{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom,0));max-width:488px;margin:auto;background:var(--ink);color:var(--bg);
+#toast{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom,0));max-width:488px;margin:auto;background:var(--ink);color:#FFEDE4;
  padding:12px 16px;border-radius:14px;display:none;z-index:9}
 .hidden{display:none}
 .opt{display:flex;gap:8px;align-items:center;margin-top:16px;color:var(--mute);font-size:.85rem}
-.opt input{width:auto}
+.opt input{width:auto;accent-color:var(--ink)}
 </style>
 </head>
 <body>
 <main>
-  <h1>نادج‌میت</h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۴</p>
+  <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۵</p>
 
   <section class="rec">
-    <button id="mic" aria-label="شروع ضبط صدا">🎙</button>
+    <button id="mic" aria-label="شروع ضبط صدا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
     <div id="hint" aria-live="polite">برای شروع بزن و بگو: «فردا ساعت ۵ عصر دارو بخورم»</div>
   </section>
 
@@ -263,7 +267,7 @@ async function fire(it){
   it.fired = true;
   beep(); toast('⏰ ' + it.title);
   if (!NATIVE && 'Notification' in window && Notification.permission === 'granted'){
-    try { const reg = await navigator.serviceWorker.getRegistration(); reg ? reg.showNotification('نادج‌میت', {body: it.title, icon:'icons/icon-192.png', tag:String(it.id)}) : new Notification('نادج‌میت',{body:it.title}); } catch(e){}
+    try { const reg = await navigator.serviceWorker.getRegistration(); reg ? reg.showNotification('Yad Yar', {body: it.title, icon:'icons/icon-192.png', tag:String(it.id)}) : new Notification('Yad Yar',{body:it.title}); } catch(e){}
   }
   if (it.rep){ const step = it.rep==='day'?864e5:6048e5; const n = {...it, id:Date.now()+Math.random(), fired:false, ts:it.ts+step}; while(n.ts<=Date.now()) n.ts+=step; it.done = true; items.push(n); }
   persist(); render();
@@ -303,7 +307,7 @@ async function nativeSchedule(it){
     if (perm.display !== 'granted') return toast('برای اعلان، اجازهٔ نوتیفیکیشن را بدهید.');
     const schedule = {at:new Date(it.ts), allowWhileIdle:true};
     if (it.rep) schedule.every = it.rep;
-    await P.LocalNotifications.schedule({notifications:[{id:nid(it.id), title:'نادج‌میت', body:it.title, schedule}]});
+    await P.LocalNotifications.schedule({notifications:[{id:nid(it.id), title:'Yad Yar', body:it.title, schedule}]});
   } catch(e){}
 }
 async function nativeCancel(id){ if (NATIVE) try { await P.LocalNotifications.cancel({notifications:[{id:nid(id)}]}); } catch(e){} }
