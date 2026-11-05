@@ -16,6 +16,8 @@ jobs:
       - run: npx cap add android
       - name: Allow speech recognition service (Android 11+)
         run: sed -i 's#</manifest>#    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
+      - name: Apply Yad Yar launcher icons
+        run: cp -r resources/android/res/. android/app/src/main/res/
       - name: Add BeepMute plugin (silences recognizer start/stop beeps)
         run: |
           D=android/app/src/main/java/ir/nudgemate/app
@@ -73,5 +75,5 @@ jobs:
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: nudgemate-debug-apk
+          name: yadyar-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
