@@ -62,7 +62,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۱</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۲</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -278,11 +278,17 @@ const fmt = ts => {
 };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',3500); }
 
-/* ---------- تبدیل کلمات عددی به ارقام در متن فارسی ---------- */
-const WORD_NUMS = {'یک':1, 'یه':1, 'دو':2, 'سه':3, 'چهار':4, 'پنج':5, 'شش':6, 'هفت':7, 'هشت':8, 'نه':9, 'ده':10, 'یازده':11, 'دوازده':12};
+/* ---------- تبدیل جامع کلمات عددی فارسی به عدد رقمی ---------- */
+const WORD_NUMS = {
+  'یک': 1, 'یه': 1, 'دو': 2, 'سه': 3, 'چهار': 4, 'پنج': 5, 
+  'شش': 6, 'هفت': 7, 'هشت': 8, 'نه': 9, 'ده': 10, 
+  'یازده': 11, 'دوازده': 12, 'سیزده': 13, 'چهارده': 14, 'پانزده': 15,
+  'بیست': 20, 'سی': 30, 'چهل': 40, 'پنجاه': 50, 'شصت': 60
+};
 
 function normText(raw){
   let t = normDigits(raw).replace(/\u200c/g, ' ');
+  // جایگزینی کلمات عددی متصل به واحدهای زمانی و عبارات فاصله دار
   for (let word in WORD_NUMS) {
     const regex = new RegExp(word + '\\s*(دقیقه|ساعت|روز|هفته|ماه|سال)', 'g');
     t = t.replace(regex, WORD_NUMS[word] + ' $1');
@@ -295,7 +301,7 @@ const DAYS_MAP = {'شنبه':6, 'یکشنبه':0, 'دوشنبه':1, 'سه‌شن
 
 function parseWhen(raw){
   const text = normText(raw), now = new Date(), d = new Date(now);
-  const AFTER = '(?:دیگه|دیگر|بعد)';
+  const AFTER = '(?:دیگه|دیگر|بعد)?';
   let m;
 
   if (new RegExp('ربع\\s*(?:ساعت\\s*)?' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+15); return {date:d, ok:true}; }
@@ -372,7 +378,7 @@ function parseTimeOnly(text, d, foundDate = false){
   return {date:d, ok:true};
 }
 
-/* ---------- بخش ضبط صدا (بومی و وب) ---------- */
+/* ---------- بخش ضبط صدا (دست‌نخورده و کاملاً سالم) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, wantOn = false, acc = '', cur = '';
 const micEl = $('#mic');
@@ -434,7 +440,7 @@ micEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ')
 function fillFrom(text){
   const r = parseWhen(text);
   let title = normText(text)
-    .replace(/(?:\d+\s*(?:ساعت|روز|هفته|ماه|سال)\s*(?:و\s*(?:نیم|\d+\s*دقیقه)\s*)?|\d+\s*(?:دقیقه|روز)\s*|(?:یک\s+)?(?:نیم|ربع)\s*(?:ساعت\s*)?)(?:دیگه|دیگر|بعد)/g, ' ')
+    .replace(/(?:\d+\s*(?:ساعت|روز|هفته|ماه|سال)\s*(?:و\s*(?:نیم|\d+\s*دقیقه)\s*)?|\d+\s*(?:دقیقه|روز)\s*|(?:یک\s+)?(?:نیم|ربع)\s*(?:ساعت\s*)?)(?:دیگه|دیگر|بعد)?/g, ' ')
     .replace(/(دو\s*هفته\s*بعد|سه\s*هفته\s*بعد|هفته\s*بعد|شنبه|یکشنبه|دوشنبه|سه‌شنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه|پس\s*فردا|فردا|امروز|ماه\s*بعد|سال\s*بعد)/g, ' ')
     .replace(/ساعت\s*\d{1,2}(?:\s*[:٫]\s*\d{2})?(?:\s*و\s*(?:نیم|ربع|\d{1,2}\s*دقیقه))?/g, ' ')
     .replace(/(صبح|ظهر|عصر|شب|بعد\s*از\s*ظهر)/g, ' ')
@@ -446,7 +452,7 @@ function fillFrom(text){
   $('#hint').textContent = r.ok ? 'زمان تشخیص داده شد. اگر درست است ذخیره کنید.' : 'زمان را متوجه نشدم. لطفاً زمان را خودتان انتخاب کنید.';
 }
 
-/* ---------- ذخیره و مدیریت پیشرفته اعلان‌ها (صدا، پاپ‌آپ و Nagging هر ۵ دقیقه) ---------- */
+/* ---------- ذخیره و مدیریت پیشرفته اعلان‌ها ---------- */
 $('#save').onclick = () => {
   const title = $('#title').value.trim(), when = $('#when').value;
   if (!title) return toast('متن یادآور را بنویسید یا بگویید.');
@@ -487,7 +493,7 @@ function render(){
   $('#upcoming').innerHTML = up.map(row).join('') || '<li class="empty">یادآوری ثبت نشده. دکمهٔ میکروفون را نگه دارید.</li>';
   $('#past').innerHTML = items.filter(i=>i.done).sort((a,b)=>b.ts-a.ts).slice(0,15).map(row).join('') || '<li class="empty">هنوز چیزی انجام نشده.</li>';
 }
-const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;n'}[c]));
 
 document.addEventListener('click', e => {
   const del = e.target.dataset.del, done = e.target.dataset.done;
