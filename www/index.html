@@ -62,7 +62,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۳</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۴</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -182,7 +182,6 @@ function j_to_g(jy, jm, jd) {
   return [gy, gm, gd];
 }
 
-/* حل باگ زمان ثابت: هر بار زمان فعلی سیستم را به عنوان مبدا در نظر می‌گیرد */
 function initShamsiPicker() {
   const now = new Date();
   const [jy, jm, jd] = g_to_j(now.getFullYear(), now.getMonth() + 1, now.getDate());
@@ -203,15 +202,14 @@ function initShamsiPicker() {
     const sh = String(h).padStart(2, '0');
     hEl.innerHTML += `<option value="${h}">${sh}</option>`;
   }
-  // ساعت فعلی سیستم به همراه یک ساعت جلوتر به عنوان پیش‌فرض مناسب
-  hEl.value = (now.getHours() + 1) % 24;
+  hEl.value = now.getHours();
 
   minEl.innerHTML = '';
   for(let m = 0; m < 60; m+=5) {
     const sm = String(m).padStart(2, '0');
     minEl.innerHTML += `<option value="${m}">${sm}</option>`;
   }
-  minEl.value = 0;
+  minEl.value = Math.floor(now.getMinutes() / 5) * 5;
 
   syncPickerToHidden();
 }
@@ -280,7 +278,7 @@ const fmt = ts => {
 };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',3500); }
 
-/* ---------- تبدیل جامع کلمات عددی فارسی به عدد رقمی ---------- */
+/* ---------- تبدیل جامع کلمات عددی فارسی به عدد رقمی (شامل دیقه) ---------- */
 const WORD_NUMS = {
   'یک': 1, 'یه': 1, 'دو': 2, 'سه': 3, 'چهار': 4, 'پنج': 5, 
   'شش': 6, 'هفت': 7, 'هشت': 8, 'نه': 9, 'ده': 10, 
@@ -291,7 +289,7 @@ const WORD_NUMS = {
 function normText(raw){
   let t = normDigits(raw).replace(/\u200c/g, ' ');
   for (let word in WORD_NUMS) {
-    const regex = new RegExp(word + '\\s*(دقیقه|ساعت|روز|هفته|ماه|سال)', 'g');
+    const regex = new RegExp(word + '\\s*(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)', 'g');
     t = t.replace(regex, WORD_NUMS[word] + ' $1');
   }
   return t.replace(/\s+/g, ' ');
@@ -301,7 +299,6 @@ function normText(raw){
 const DAYS_MAP = {'شنبه':6, 'یکشنبه':0, 'دوشنبه':1, 'سه‌شنبه':2, 'سه شنبه':2, 'چهارشنبه':3, 'پنجشنبه':4, 'جمعه':5};
 
 function parseWhen(raw){
-  // مبدا را در هر بار صدا زدن روی زمان دقیقِ «الان» تنظیم می‌کنیم تا مشکل ساعت ثابت حل شود
   const text = normText(raw), now = new Date(), d = new Date(now);
   const AFTER = '(?:دیگه|دیگر|بعد)?';
   let m;
@@ -310,13 +307,13 @@ function parseWhen(raw){
   if (new RegExp('نیم\\s*ساعت\\s*' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+30); return {date:d, ok:true}; }
   m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*نیم\\s*' + AFTER));
   if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + 30); return {date:d, ok:true}; }
-  m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*(\\d+)\\s*دقیقه\\s*' + AFTER));
+  m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*(\\d+)\\s*(دقیقه|دیقه)\\s*' + AFTER));
   if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + (+m[2])); return {date:d, ok:true}; }
 
-  m = text.match(new RegExp('(\\d+)\\s*(دقیقه|ساعت|روز|هفته|ماه|سال)\\s*' + AFTER));
+  m = text.match(new RegExp('(\\d+)\\s*(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)\\s*' + AFTER));
   if (m){
     const n = +m[1], unit = m[2];
-    if (unit==='دقیقه') d.setMinutes(d.getMinutes()+n);
+    if (unit==='دقیقه' || unit==='دیقه') d.setMinutes(d.getMinutes()+n);
     else if (unit==='ساعت') d.setHours(d.getHours()+n);
     else if (unit==='روز') d.setDate(d.getDate()+n);
     else if (unit==='هفته') d.setDate(d.getDate()+(n*7));
@@ -368,7 +365,7 @@ function parseWhen(raw){
 }
 
 function parseTimeOnly(text, d, foundDate = false){
-  const m = text.match(/ساعت\s*(\d{1,2})(?:\s*[:٫]\s*(\d{2}))?(?:\s*و\s*(\d{1,2})\s*دقیقه|\s*و\s*(نیم)|\s*و\s*(ربع))?/);
+  const m = text.match(/ساعت\s*(\d{1,2})(?:\s*[:٫]\s*(\d{2}))?(?:\s*و\s*(\d{1,2})\s*(?:دقیقه|دیقه)|\s*و\s*(نیم)|\s*و\s*(ربع))?/);
   if (m){
     let h=+m[1], min = m[2]?+m[2]: m[3]?+m[3]: m[4]?30: m[5]?15:0;
     const pm = /(عصر|شب|بعد\s*از\s*ظهر|بعدازظهر)/.test(text), noon = /ظهر/.test(text) && !pm, am = /صبح/.test(text);
@@ -380,7 +377,7 @@ function parseTimeOnly(text, d, foundDate = false){
   return {date:d, ok:true};
 }
 
-/* ---------- بخش ضبط صدا (کاملاً سالم و دست‌نخورده) ---------- */
+/* ---------- بخش ضبط صدا (دست‌نخورده و کاملاً سالم) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, wantOn = false, acc = '', cur = '';
 const micEl = $('#mic');
@@ -442,9 +439,9 @@ micEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ')
 function fillFrom(text){
   const r = parseWhen(text);
   let title = normText(text)
-    .replace(/(?:\d+\s*(?:ساعت|روز|هفته|ماه|سال)\s*(?:و\s*(?:نیم|\d+\s*دقیقه)\s*)?|\d+\s*(?:دقیقه|روز)\s*|(?:یک\s+)?(?:نیم|ربع)\s*(?:ساعت\s*)?)(?:دیگه|دیگر|بعد)?/g, ' ')
+    .replace(/(?:\d+\s*(?:ساعت|روز|هفته|ماه|سال)\s*(?:و\s*(?:نیم|\d+\s*(?:دقیقه|دیقه))\s*)?|\d+\s*(?:دقیقه|دیقه|روز)\s*|(?:یک\s+)?(?:نیم|ربع)\s*(?:ساعت\s*)?)(?:دیگه|دیگر|بعد)?/g, ' ')
     .replace(/(دو\s*هفته\s*بعد|سه\s*هفته\s*بعد|هفته\s*بعد|شنبه|یکشنبه|دوشنبه|سه‌شنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه|پس\s*فردا|فردا|امروز|ماه\s*بعد|سال\s*بعد)/g, ' ')
-    .replace(/ساعت\s*\d{1,2}(?:\s*[:٫]\s*\d{2})?(?:\s*و\s*(?:نیم|ربع|\d{1,2}\s*دقیقه))?/g, ' ')
+    .replace(/ساعت\s*\d{1,2}(?:\s*[:٫]\s*\d{2})?(?:\s*و\s*(?:نیم|ربع|\d{1,2}\s*(?:دقیقه|دیقه)))?/g, ' ')
     .replace(/(صبح|ظهر|عصر|شب|بعد\s*از\s*ظهر)/g, ' ')
     .replace(/(?:^|\s)(?:یادم\s*بنداز(?:\s*که)?|یادم\s*باشه(?:\s*که)?|یادآوری\s*کن|یادآور)(?=\s|$)/g, ' ')
     .replace(/\s+/g, ' ').trim();
@@ -481,7 +478,7 @@ $('#save').onclick = () => {
 $('#clear').onclick = resetForm;
 function resetForm(){ 
   $('#title').value=''; 
-  initShamsiPicker(); // ریست شدن تقویم به ساعت و تاریخ کاملاً به‌روز و زنده
+  initShamsiPicker(); // بازنشانی زنده زمان فرم به ساعت و تاریخ جاری
   $('#rep').value=''; 
   $('#hint').textContent='دکمه میکروفون را نگه دارید و صحبت کنید'; 
 }
