@@ -54,12 +54,13 @@ li.item.done{opacity:.55}
 .hidden{display:none}
 .opt{display:flex;gap:8px;align-items:center;margin-top:16px;color:var(--mute);font-size:.85rem}
 .opt input{width:auto;accent-color:var(--ink)}
+#shamsiPreview{font-size:0.85rem;color:var(--accent);margin-top:5px;font-weight:700;display:block;}
 </style>
 </head>
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۶</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۷</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -71,6 +72,7 @@ li.item.done{opacity:.55}
     <input id="title" placeholder="مثلاً: زنگ زدن به مادر">
     <label for="when">زمان یادآوری</label>
     <input id="when" type="datetime-local">
+    <small id="shamsiPreview"></small>
     <label for="rep">تکرار</label>
     <select id="rep">
       <option value="">بدون تکرار</option>
@@ -115,15 +117,26 @@ let items = [];
 try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { items = []; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
 
-/* ---------- ابزارهای کمکی (ظاهر کاملاً شمسی) ---------- */
+/* ---------- ابزارهای کمکی (ظاهر شمسی) ---------- */
 const faDigits = '۰۱۲۳۴۵۶۷۸۹', arDigits = '٠١٢٣٤٥٦٧٨٩';
 const normDigits = s => s.replace(/[۰-۹]/g, d => faDigits.indexOf(d)).replace(/[٠-٩]/g, d => arDigits.indexOf(d));
 const fmt = ts => new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'}).format(new Date(ts));
 const toLocalInput = d => { const p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',3500); }
 
-/* ---------- تشخیص پیشرفته زمان و بازه‌های فارسی ---------- */
-const ONES={'یک':1,'یه':1,'دو':2,'سه':3,'چهار':4,'پنج':5,'شش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'شانزده':16,'هفده':17,'هجده':18,'نوزده':19,'بیست':20};
+/* به‌روزرسانی پیش‌نمایش تاریخ شمسی زیر اینپوت */
+function updateShamsiPreview(){
+  const val = $('#when').value;
+  const prev = $('#shamsiPreview');
+  if (val && prev) {
+    prev.textContent = '📅 زمان انتخاب شده (شمسی): ' + fmt(new Date(val).getTime());
+  } else if (prev) {
+    prev.textContent = '';
+  }
+}
+$('#when').oninput = updateShamsiPreview;
+
+/* ---------- تشخیص پیشرفته زمان و بازه‌های فارسی (پشتیبانی از چند هفته بعد) ---------- */
 const DAYS_MAP = {'شنبه':6, 'یکشنبه':0, 'دوشنبه':1, 'سه‌شنبه':2, 'سه شنبه':2, 'چهارشنبه':3, 'پنجشنبه':4, 'جمعه':5};
 
 function parseWhen(raw){
@@ -131,7 +144,7 @@ function parseWhen(raw){
   const AFTER = '(?:دیگه|دیگر|بعد)';
   let m;
 
-  // ۱. بررسی ربع یا نیم ساعت دیگر
+  // ۱. ربع یا نیم ساعت دیگر
   if (new RegExp('ربع\\s*(?:ساعت\\s*)?' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+15); return {date:d, ok:true}; }
   if (new RegExp('نیم\\s*ساعت\\s*' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+30); return {date:d, ok:true}; }
   m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*نیم\\s*' + AFTER));
@@ -139,7 +152,7 @@ function parseWhen(raw){
   m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*(\\d+)\\s*دقیقه\\s*' + AFTER));
   if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + (+m[2])); return {date:d, ok:true}; }
 
-  // ۲. بازه‌های عددی چند دقیقه، ساعت، روز، هفته، ماه، سال بعد/دیگر
+  // ۲. بازه‌های عددی چند دقیقه، ساعت، روز، هفته، ماه، سال
   m = text.match(new RegExp('(\\d+)\\s*(دقیقه|ساعت|روز|هفته|ماه|سال)\\s*' + AFTER));
   if (m){
     const n = +m[1], unit = m[2];
@@ -152,15 +165,18 @@ function parseWhen(raw){
     return {date:d, ok:true};
   }
 
-  // ۳. عبارات خاص مثل "ماه بعد"، "سال آینده"، "هفته بعد"
-  if (/هفته\s*(?:بعد|آینده)/.test(text)){ d.setDate(d.getDate()+7); return parseTimeOnly(text, d); }
+  // ۳. عبارات کلی ماه بعد، سال بعد، هفته بعد
+  if (/هفته\s*(?:بعد|آینده)/.test(text) && !Object.keys(DAYS_MAP).some(k => text.includes(k))){ d.setDate(d.getDate()+7); return parseTimeOnly(text, d); }
   if (/ماه\s*(?:بعد|آینده)/.test(text)){ d.setMonth(d.getMonth()+1); return parseTimeOnly(text, d); }
   if (/سال\s*(?:بعد|آینده)/.test(text)){ d.setFullYear(d.getFullYear()+1); return parseTimeOnly(text, d); }
 
-  // ۴. روزهای هفته و هفته‌ی بعد (مثلا شنبه هفته بعد)
-  let dayShift = null;
-  let targetDayOfWeek = null;
+  // ۴. روزهای هفته همراه با تعداد هفته‌ها (مثل دو هفته بعد سه‌شنبه)
+  let weeksAhead = 0;
+  if (/دو\s*هفته/.test(text)) weeksAhead = 2;
+  else if (/سه\s*هفته/.test(text)) weeksAhead = 3;
+  else if (/هفته\s*(?:بعد|آینده)/.test(text)) weeksAhead = 1;
 
+  let targetDayOfWeek = null;
   for (let key in DAYS_MAP) {
     if (text.includes(key)) {
       targetDayOfWeek = DAYS_MAP[key];
@@ -168,18 +184,18 @@ function parseWhen(raw){
     }
   }
 
+  let dayShift = null;
   if (/پس\s*فردا/.test(text)) dayShift = 2;
   else if (/فردا/.test(text)) dayShift = 1;
   else if (/امروز/.test(text)) dayShift = 0;
   else if (targetDayOfWeek !== null) {
-    const currentDay = now.getDay(); // شنبه یا یکشنبه ...
-    // محاسبه فاصله تا روز مورد نظر
+    const currentDay = now.getDay();
     let diff = (targetDayOfWeek - currentDay + 7) % 7;
-    if (diff === 0) diff = 7; // اگر امروز خودش بود ولی اسمش آمد، هفته بعد حساب شود یا پیش‌فرض
+    if (diff === 0) diff = 7; // اگر امروز خودش بود، هفته آینده حساب شود
     
-    // اگر عبارت "هفته بعد" یا "هفته آینده" همراهش بود ۷ روز دیگر اضافه کن
-    if (/هفته\s*(?:بعد|آینده)/.test(text) && diff < 7) {
-      diff += 7;
+    // اعمال ضریب هفته (مثلا دو هفته بعد یعنی دو هفته کامل به روز مورد نظر اضافه شود)
+    if (weeksAhead > 0) {
+      diff += (weeksAhead - 1) * 7;
     }
     dayShift = diff;
   }
@@ -189,14 +205,12 @@ function parseWhen(raw){
     return parseTimeOnly(text, d, true);
   }
 
-  // اگر زمان مشخص نشد
   const x = new Date(now.getTime() + 3600e3); 
   x.setSeconds(0,0); 
   return {date:x, ok:false};
 }
 
 function parseTimeOnly(text, d, foundDate = false){
-  const now = new Date();
   const m = text.match(/ساعت\s*(\d{1,2})(?:\s*[:٫]\s*(\d{2}))?(?:\s*و\s*(\d{1,2})\s*دقیقه|\s*و\s*(نیم)|\s*و\s*(ربع))?/);
   if (m){
     let h=+m[1], min = m[2]?+m[2]: m[3]?+m[3]: m[4]?30: m[5]?15:0;
@@ -204,7 +218,7 @@ function parseTimeOnly(text, d, foundDate = false){
     if (pm && h<12) h+=12; else if (noon && h<7) h+=12; else if (am && h===12) h=0;
     d.setHours(h, min, 0, 0);
   } else if (foundDate) {
-    d.setHours(9,0,0,0); // پیش‌فرض ساعت ۹ صبح برای روزهای آینده بدون ساعت مشخص
+    d.setHours(9,0,0,0);
   }
   return {date:d, ok:true};
 }
@@ -214,7 +228,7 @@ function normText(raw){
   return t.replace(/\s+/g, ' ');
 }
 
-/* ---------- ضبط صدا و تبدیل به متن (با نگه داشتن دکمه) ---------- */
+/* ---------- ضبط صدا و تبدیل به متن ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, wantOn = false, acc = '', cur = '';
 const micEl = $('#mic');
@@ -264,7 +278,7 @@ function fillFrom(text){
   const r = parseWhen(text);
   let title = normText(text)
     .replace(/(?:\d+\s*(?:ساعت|روز|هفته|ماه|سال)\s*(?:و\s*(?:نیم|\d+\s*دقیقه)\s*)?|\d+\s*(?:دقیقه|روز)\s*|(?:یک\s+)?(?:نیم|ربع)\s*(?:ساعت\s*)?)(?:دیگه|دیگر|بعد)/g, ' ')
-    .replace(/(شنبه|یکشنبه|دوشنبه|سه‌شنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه|پس\s*فردا|فردا|امروز|هفته\s*بعد|ماه\s*بعد|سال\s*بعد)/g, ' ')
+    .replace(/(دو\s*هفته\s*بعد|سه\s*هفته\s*بعد|هفته\s*بعد|شنبه|یکشنبه|دوشنبه|سه‌شنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه|پس\s*فردا|فردا|امروز|ماه\s*بعد|سال\s*بعد)/g, ' ')
     .replace(/ساعت\s*\d{1,2}(?:\s*[:٫]\s*\d{2})?(?:\s*و\s*(?:نیم|ربع|\d{1,2}\s*دقیقه))?/g, ' ')
     .replace(/(صبح|ظهر|عصر|شب|بعد\s*از\s*ظهر)/g, ' ')
     .replace(/(?:^|\s)(?:یادم\s*بنداز(?:\s*که)?|یادم\s*باشه(?:\s*که)?|یادآوری\s*کن|یادآور)(?=\s|$)/g, ' ')
@@ -272,6 +286,7 @@ function fillFrom(text){
   if (!title) title = text.trim();
   $('#title').value = title;
   $('#when').value = toLocalInput(r.date);
+  updateShamsiPreview();
   $('#hint').textContent = r.ok ? 'زمان تشخیص داده شد. اگر درست است ذخیره کنید.' : 'زمان را متوجه نشدم. لطفاً زمان را خودتان انتخاب کنید.';
 }
 
@@ -286,7 +301,13 @@ $('#save').onclick = () => {
   persist(); resetForm(); render(); toast('یادآور ذخیره شد.');
 };
 $('#clear').onclick = resetForm;
-function resetForm(){ $('#title').value=''; $('#when').value=''; $('#rep').value=''; $('#hint').textContent='دکمه میکروفون را نگه دارید و صحبت کنید'; }
+function resetForm(){ 
+  $('#title').value=''; 
+  $('#when').value=''; 
+  updateShamsiPreview();
+  $('#rep').value=''; 
+  $('#hint').textContent='دکمه میکروفون را نگه دارید و صحبت کنید'; 
+}
 
 function render(){
   const up = items.filter(i=>!i.done).sort((a,b)=>a.ts-b.ts);
@@ -354,6 +375,7 @@ async function nativeSchedule(it){
 async function nativeCancel(id){ if (NATIVE) try { await P.LocalNotifications.cancel({notifications:[{id:nid(id)}]}); } catch(e){} }
 
 $('#when').value = toLocalInput(new Date(Date.now()+3600e3));
+updateShamsiPreview();
 if (NATIVE){
   $('#muteRow').classList.remove('hidden'); $('#mutebeep').checked = muteOn();
   $('#mutebeep').onchange = e => { try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} toast(e.target.checked ? 'روشن شد.' : 'خاموش شد.'); };
