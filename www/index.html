@@ -62,7 +62,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۵</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۶</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -163,7 +163,6 @@ function g_to_j(gy, gm, gd) {
 }
 
 function j_to_g(jy, jm, jd) {
-  // وارونِ g_to_j (که درست است): تخمین اولیه و سپس اصلاح روزبه‌روز
   const key = (y, m, d) => y * 400 + m * 32 + d;
   const target = key(jy, jm, jd);
   const doy = jm <= 6 ? (jm - 1) * 31 + jd : 186 + (jm - 7) * 30 + jd;
@@ -251,7 +250,7 @@ $('#sHour').onchange = syncPickerToHidden;
 $('#sMinute').onchange = syncPickerToHidden;
 
 function setPickerFromDate(d) {
-  d = new Date(Math.round(d.getTime() / 60000) * 60000); // گرد کردن به نزدیک‌ترین دقیقه
+  d = new Date(Math.round(d.getTime() / 60000) * 60000);
   const [jy, jm, jd] = g_to_j(d.getFullYear(), d.getMonth() + 1, d.getDate());
   $('#sYear').value = jy;
   $('#sMonth').value = jm;
@@ -275,7 +274,7 @@ const fmt = ts => {
 };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',6000); }
 
-/* ---------- تبدیل جامع کلمات عددی فارسی به عدد رقمی (پوشش کامل تمام اعداد صوتی) ---------- */
+/* ---------- تبدیل کلمات عددی به ارقام ---------- */
 const WORD_NUMS = {
   'یک': 1, 'یه': 1, 'دو': 2, 'سه': 3, 'چهار': 4, 'پنج': 5, 
   'شش': 6, 'هفت': 7, 'هشت': 8, 'نه': 9, 'ده': 10, 
@@ -288,14 +287,13 @@ function normText(raw){
   let t = normDigits(raw).replace(/\u200c/g, ' ');
   const UNITS = '(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)';
   const words = Object.keys(WORD_NUMS).sort((a, b) => b.length - a.length);
-  // اعداد مرکب مثل «بیست و پنج»
   t = t.replace(/(بیست|سی|چهل|پنجاه|شصت)\s*و\s*(یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه)(?![\u0600-\u06FF])/g,
     (_, a, b) => String(WORD_NUMS[a] + WORD_NUMS[b]));
   for (const word of words) {
     const regex = new RegExp('(?<![\\u0600-\\u06FF])' + word + '\\s*' + UNITS, 'g');
     t = t.replace(regex, WORD_NUMS[word] + ' $1');
   }
-  t = t.replace(/(\d+)\s*و\s*(\d+)\s*(?=دقیقه|دیقه)/g, (_, a, b) => String(+a + +b)); // «بیست و 5 دقیقه»
+  t = t.replace(/(\d+)\s*و\s*(\d+)\s*(?=دقیقه|دیقه)/g, (_, a, b) => String(+a + +b));
   return t.replace(/\s+/g, ' ');
 }
 
@@ -316,7 +314,6 @@ function parseWhen(raw){
   m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*(\\d+)\\s*(?:دقیقه|دیقه)\\s*' + AFTER));
   if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + (+m[2])); return {date:d, ok:true}; }
 
-  // جستجوی امن برای هر عدد (رقمی یا تبدیل شده) به همراه واحد دقیقه، ساعت و غیره
   m = text.match(new RegExp('(\\d+)\\s*(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)\\s*' + AFTER));
   if (m){
     const n = +m[1];
@@ -385,7 +382,7 @@ function parseTimeOnly(text, d, foundDate = false){
   return {date:d, ok:true};
 }
 
-/* ---------- بخش ضبط صدا (دست‌نخورده و کاملاً سالم) ---------- */
+/* ---------- بخش ضبط صدا ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, wantOn = false, acc = '', cur = '';
 const micEl = $('#mic');
@@ -459,7 +456,7 @@ function fillFrom(text){
   $('#hint').textContent = r.ok ? 'زمان تشخیص داده شد. اگر درست است ذخیره کنید.' : 'زمان را متوجه نشدم. لطفاً زمان را خودتان انتخاب کنید.';
 }
 
-/* ---------- ذخیره و مدیریت پیشرفته اعلان‌ها ---------- */
+/* ---------- ذخیره و مدیریت اعلان‌ها و Nagging (هر ۵ دقیقه تا ۱ ساعت) ---------- */
 $('#save').onclick = async () => {
   const title = $('#title').value.trim(), when = $('#when').value;
   if (!title) return toast('متن یادآور را بنویسید یا بگویید.');
@@ -473,7 +470,8 @@ $('#save').onclick = async () => {
     rep: $('#rep').value, 
     done: false, 
     fired: false,
-    lastNag: 0
+    lastNag: 0,
+    nagCount: 0 // شمارنده دفعات یادآوری مجدد
   };
   items.push(it); 
   persist(); 
@@ -487,7 +485,7 @@ $('#save').onclick = async () => {
 $('#clear').onclick = resetForm;
 function resetForm(){ 
   $('#title').value=''; 
-  initShamsiPicker(); // بازنشانی زنده زمان فرم به ساعت و تاریخ جاری
+  initShamsiPicker();
   $('#rep').value=''; 
   $('#hint').textContent='دکمه میکروفون را نگه دارید و صحبت کنید'; 
 }
@@ -517,12 +515,12 @@ document.addEventListener('click', e => {
   }
 });
 
-/* ---------- اعلان و Nagging (تکرار هر ۵ دقیقه تا زمان تیک خوردن) ---------- */
+/* ---------- سیستم Nagging: تکرار هر ۵ دقیقه تا حداکثر ۱ ساعت (۱۲ بار) ---------- */
 $('#notif').onclick = async () => {
   if (NATIVE){ 
     try {
       const r = await LN.requestPermissions(); 
-      return toast(r.display === 'granted' ? 'اعلان با موفقیت فعال شد.' : 'دسترسی اعلان داده نشد. از تنظیمات گوشی فعالش کنید.'); 
+      return toast(r.display === 'granted' ? 'اعلان با موفقیت فعال شد.' : 'دسترسی اعلان داده نشد.'); 
     } catch(e){ return toast('خطای اعلان: ' + (e.message || e)); }
   }
   if (!('Notification' in window)) return toast('این مرورگر اعلان را پشتیبانی نمی‌کند.');
@@ -562,30 +560,36 @@ async function fire(it){
         new Notification('یادآور یاد‌یار', { body: it.title, requireInteraction: true });
       } 
     } catch(e){}
-  } else if (NATIVE && it.fired) { // تکرار یادآوری؛ اولین اعلان را خود زمان‌بندی بومی می‌دهد
+  } else if (NATIVE) {
     try {
       await LN.schedule({
         notifications: [{
-          id: nid(it.id) + Math.floor(Math.random()*1000), 
-          title: 'یادآور یاد‌یار', 
+          id: nid(it.id) + Math.floor(Math.random()*10000), 
+          title: 'یادآور یاد‌یار (پیگیر)', 
           body: it.title,
           schedule: { at: new Date(Date.now() + 1000) }
         }]
       });
-    } catch(e){ toast('خطای اعلان: ' + (e.message || e)); }
+    } catch(e){}
   }
 }
 
+/* بررسی دائمی برای Nagging: هر ۵ دقیقه (۳۰۰,۰۰۰ میلی‌ثانیه) تا ۱ ساعت (حداکثر ۱۲ بار) */
 setInterval(() => {
   const now = Date.now();
   let updated = false;
 
   items.forEach(i => {
     if (!i.done && i.ts <= now) {
-      if (!i.fired || (now - (i.lastNag || i.ts) >= 300000)) {
+      const last = i.lastNag || i.ts;
+      const count = i.nagCount || 0;
+      
+      // اگر هنوز هشدار نگرفته، یا ۵ دقیقه از آخرین هشدار گذشته و تعداد دفعات کمتر از ۱۲ بار (۱ ساعت) است
+      if (!i.fired || (now - last >= 300000 && count < 12)) {
         fire(i);
         i.fired = true;
         i.lastNag = now;
+        i.nagCount = count + 1;
         updated = true;
       }
     }
@@ -597,32 +601,13 @@ setInterval(() => {
   }
 }, 10000);
 
-async function ensureChannel(){
-  await LN.createChannel({
-    id: 'yadyar_alarm_v2',
-    name: 'یادآورهای یاد‌یار',
-    importance: 5,
-    visibility: 1,
-    sound: 'beep.wav',
-    vibration: true
-  });
-}
-
 async function nativeSchedule(it){
   if (!NATIVE) return '';
   if (!LN) return 'پلاگین اعلان در برنامه پیدا نشد.';
   try {
     let perm = await LN.checkPermissions();
     if (perm.display !== 'granted') perm = await LN.requestPermissions();
-    if (perm.display !== 'granted') return 'اجازه اعلان داده نشده است. از تنظیمات گوشی فعالش کنید.';
-    let exactNote = '';
-    try {
-      const ex = await LN.checkExactNotificationSetting();
-      if (ex.exact_alarm !== 'granted') {
-        exactNote = ' (آلارم دقیق مجاز نیست؛ ممکن است با تأخیر بیاید)';
-        try { await LN.changeExactNotificationSetting(); } catch(e){}
-      }
-    } catch(e){}
+    if (perm.display !== 'granted') return 'اجازه اعلان داده نشده است.';
 
     const schedule = { at: new Date(it.ts), allowWhileIdle: true };
     if (it.rep) schedule.every = it.rep;
@@ -635,10 +620,9 @@ async function nativeSchedule(it){
         schedule
       }]
     });
-    const pend = await LN.getPending();
-    const p2 = n => String(n).padStart(2, '0');
     const d = new Date(it.ts);
-    return 'اعلان برای ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' ثبت شد (' + (pend.notifications || []).length + ' در صف)' + exactNote;
+    const p2 = n => String(n).padStart(2, '0');
+    return 'اعلان برای ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' ثبت شد.';
   } catch(e){ return 'خطا در زمان‌بندی اعلان: ' + (e.message || e); }
 }
 
@@ -650,27 +634,17 @@ async function nativeCancel(id){
   }
 }
 
-
-/* ---------- تست و گزارش وضعیت اعلان‌ها ---------- */
+/* ---------- تست اعلان‌ها ---------- */
 $('#testnotif').onclick = async () => {
   const p2 = n => String(n).padStart(2, '0');
   const hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); };
   const out = ['الان: ' + hm(Date.now())];
   try {
-    const it = { id: Date.now(), title: 'تست یاد‌یار', ts: Date.now() + 120000, rep: '', done: false, fired: false, lastNag: 0 };
+    const it = { id: Date.now(), title: 'تست یاد‌یار', ts: Date.now() + 60000, rep: '', done: false, fired: false, lastNag: 0, nagCount: 0 };
     out.push(await nativeSchedule(it));
     const pend = await LN.getPending();
     out.push('\nدر صف انتظار (' + (pend.notifications || []).length + '):');
-    (pend.notifications || []).forEach(n => {
-      const at = n.schedule && n.schedule.at ? hm(n.schedule.at) : '؟';
-      out.push('• ' + (n.body || n.title) + ' ← ' + at);
-    });
-    try {
-      const del = await LN.getDeliveredNotifications();
-      out.push('\nنمایش‌داده‌شده در نوار اعلان: ' + (del.notifications || []).length);
-    } catch(e){}
   } catch(e){ out.push('خطا: ' + (e.message || e)); }
-  out.push('\nبرنامه را ببندید و ۲ دقیقه صبر کنید.');
   alert(out.join('\n'));
 };
 
