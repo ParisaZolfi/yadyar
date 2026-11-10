@@ -62,7 +62,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۴</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۵</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -278,16 +278,18 @@ const fmt = ts => {
 };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',3500); }
 
-/* ---------- تبدیل جامع کلمات عددی فارسی به عدد رقمی (شامل دیقه) ---------- */
+/* ---------- تبدیل جامع کلمات عددی فارسی به عدد رقمی (پوشش کامل تمام اعداد صوتی) ---------- */
 const WORD_NUMS = {
   'یک': 1, 'یه': 1, 'دو': 2, 'سه': 3, 'چهار': 4, 'پنج': 5, 
   'شش': 6, 'هفت': 7, 'هشت': 8, 'نه': 9, 'ده': 10, 
   'یازده': 11, 'دوازده': 12, 'سیزده': 13, 'چهارده': 14, 'پانزده': 15,
+  'شانزده': 16, 'هفده': 17, 'هجده': 18, 'نوزده': 19,
   'بیست': 20, 'سی': 30, 'چهل': 40, 'پنجاه': 50, 'شصت': 60
 };
 
 function normText(raw){
   let t = normDigits(raw).replace(/\u200c/g, ' ');
+  // تبدیل هوشمند تمام کلمات عددی به ارقام ریاضی پیش از واحدهای زمانی
   for (let word in WORD_NUMS) {
     const regex = new RegExp(word + '\\s*(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)', 'g');
     t = t.replace(regex, WORD_NUMS[word] + ' $1');
@@ -305,20 +307,24 @@ function parseWhen(raw){
 
   if (new RegExp('ربع\\s*(?:ساعت\\s*)?' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+15); return {date:d, ok:true}; }
   if (new RegExp('نیم\\s*ساعت\\s*' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+30); return {date:d, ok:true}; }
+  
   m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*نیم\\s*' + AFTER));
   if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + 30); return {date:d, ok:true}; }
-  m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*(\\d+)\\s*(دقیقه|دیقه)\\s*' + AFTER));
+  
+  m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*(\\d+)\\s*(?:دقیقه|دیقه)\\s*' + AFTER));
   if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + (+m[2])); return {date:d, ok:true}; }
 
-  m = text.match(new RegExp('(\\d+)\\s*(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)\\s*' + AFTER));
+  // جستجوی امن برای هر عدد (رقمی یا تبدیل شده) به همراه واحد دقیقه، ساعت و غیره
+  m = text.match(new RegExp('(\\d+)\\s*(?:دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)\\s*' + AFTER));
   if (m){
-    const n = +m[1], unit = m[2];
-    if (unit==='دقیقه' || unit==='دیقه') d.setMinutes(d.getMinutes()+n);
-    else if (unit==='ساعت') d.setHours(d.getHours()+n);
-    else if (unit==='روز') d.setDate(d.getDate()+n);
-    else if (unit==='هفته') d.setDate(d.getDate()+(n*7));
-    else if (unit==='ماه') d.setMonth(d.getMonth()+n);
-    else if (unit==='سال') d.setFullYear(d.getFullYear()+n);
+    const n = +m[1];
+    // تشخیص نوع واحد از کل متن تطبیق داده شده
+    if (text.includes('دیقه') || text.includes('دقیقه')) d.setMinutes(d.getMinutes() + n);
+    else if (text.includes('ساعت')) d.setHours(d.getHours() + n);
+    else if (text.includes('روز')) d.setDate(d.getDate() + n);
+    else if (text.includes('هفته')) d.setDate(d.getDate() + (n * 7));
+    else if (text.includes('ماه')) d.setMonth(d.getMonth() + n);
+    else if (text.includes('سال')) d.setFullYear(d.getFullYear() + n);
     return {date:d, ok:true};
   }
 
