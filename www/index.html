@@ -62,7 +62,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۹</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۰</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -135,7 +135,7 @@ let items = [];
 try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { items = []; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
 
-/* ---------- تبدیل تاریخ میلادی و شمسی (بدون وابستگی به کتابخانه خارجی) ---------- */
+/* ---------- تبدیل تاریخ میلادی و شمسی ---------- */
 function g_to_j(gy, gm, gd) {
   let g_days_in_month = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   let j_days_in_month = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29];
@@ -182,7 +182,6 @@ function j_to_g(jy, jm, jd) {
   return [gy, gm, gd];
 }
 
-/* پر کردن گزینه‌های انتخابگر شمسی */
 function initShamsiPicker() {
   const now = new Date();
   const [jy, jm, jd] = g_to_j(now.getFullYear(), now.getMonth() + 1, now.getDate());
@@ -266,7 +265,7 @@ function setPickerFromDate(d) {
   syncPickerToHidden();
 }
 
-/* ---------- ابزارهای کمکی نمایشی ---------- */
+/* ---------- ابزارهای نمایشی شمسی ---------- */
 const faDigits = '۰۱۲۳۴۵۶۷۸۹', arDigits = '٠١٢٣٤٥٦٧٨٩';
 const normDigits = s => s.replace(/[۰-۹]/g, d => faDigits.indexOf(d)).replace(/[٠-٩]/g, d => arDigits.indexOf(d));
 const fmt = ts => {
@@ -434,16 +433,30 @@ function fillFrom(text){
   $('#hint').textContent = r.ok ? 'زمان تشخیص داده شد. اگر درست است ذخیره کنید.' : 'زمان را متوجه نشدم. لطفاً زمان را خودتان انتخاب کنید.';
 }
 
-/* ---------- ذخیره و نمایش ---------- */
+/* ---------- ذخیره و مدیریت پیشرفته اعلان‌ها (صدا، پاپ‌آپ و Nagging هر ۵ دقیقه) ---------- */
 $('#save').onclick = () => {
   const title = $('#title').value.trim(), when = $('#when').value;
   if (!title) return toast('متن یادآور را بنویسید یا بگویید.');
   if (!when) return toast('زمان یادآوری را انتخاب کنید.');
   if (new Date(when).getTime() < Date.now() - 30000) return toast('این زمان گذشته است. یک زمان آینده انتخاب کنید.');
-  const it = {id: Date.now(), title, ts: new Date(when).getTime(), rep: $('#rep').value, done:false, fired:false};
-  items.push(it); nativeSchedule(it);
-  persist(); resetForm(); render(); toast('یادآور ذخیره شد.');
+  
+  const it = {
+    id: Date.now(), 
+    title, 
+    ts: new Date(when).getTime(), 
+    rep: $('#rep').value, 
+    done: false, 
+    fired: false,
+    lastNag: 0
+  };
+  items.push(it); 
+  nativeSchedule(it);
+  persist(); 
+  resetForm(); 
+  render(); 
+  toast('یادآور با موفقیت ذخیره شد.');
 };
+
 $('#clear').onclick = resetForm;
 function resetForm(){ 
   $('#title').value=''; 
@@ -462,65 +475,155 @@ function render(){
   $('#past').innerHTML = items.filter(i=>i.done).sort((a,b)=>b.ts-a.ts).slice(0,15).map(row).join('') || '<li class="empty">هنوز چیزی انجام نشده.</li>';
 }
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
 document.addEventListener('click', e => {
   const del = e.target.dataset.del, done = e.target.dataset.done;
   if (del){ nativeCancel(del); items = items.filter(i=>i.id!=del); persist(); render(); }
-  if (done){ const it = items.find(i=>i.id==done); if(it){ it.done = e.target.checked; if (it.done) nativeCancel(it.id); persist(); render(); } }
+  if (done){ 
+    const it = items.find(i=>i.id==done); 
+    if(it){ 
+      it.done = e.target.checked; 
+      if (it.done) nativeCancel(it.id); 
+      persist(); 
+      render(); 
+    } 
+  }
 });
 
-/* ---------- اعلان ---------- */
+/* ---------- اعلان و Nagging (تکرار هر ۵ دقیقه تا زمان تیک خوردن) ---------- */
 $('#notif').onclick = async () => {
-  if (NATIVE){ const r = await P.LocalNotifications.requestPermissions(); return toast(r.display === 'granted' ? 'اعلان فعال شد.' : 'اعلان فعال نشد.'); }
+  if (NATIVE){ 
+    const r = await P.LocalNotifications.requestPermissions(); 
+    return toast(r.display === 'granted' ? 'اعلان با موفقیت فعال شد.' : 'دسترسی اعلان داده نشد.'); 
+  }
   if (!('Notification' in window)) return toast('این مرورگر اعلان را پشتیبانی نمی‌کند.');
   const p = await Notification.requestPermission();
-  toast(p === 'granted' ? 'اعلان فعال شد.' : 'اعلان فعال نشد.');
+  toast(p === 'granted' ? 'اعلان با موفقیت فعال شد.' : 'دسترسی اعلان داده نشد.');
 };
-function beep(){ try{ const c=new (window.AudioContext||window.webkitAudioContext)(), o=c.createOscillator(), g=c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value=880; g.gain.value=.15; o.start(); setTimeout(()=>{o.stop();c.close();},450);}catch(e){} }
+
+function beep(){ 
+  try { 
+    const c = new (window.AudioContext || window.webkitAudioContext)();
+    const o = c.createOscillator();
+    const g = c.createGain(); 
+    o.connect(g); 
+    g.connect(c.destination); 
+    o.frequency.value = 880; 
+    g.gain.value = 0.3; 
+    o.start(); 
+    setTimeout(()=>{ o.stop(); c.close(); }, 600);
+  } catch(e){} 
+}
+
 async function fire(it){
-  it.fired = true;
-  beep(); toast('⏰ ' + it.title);
+  beep(); 
+  toast('⏰ ' + it.title);
+  
   if (!NATIVE && 'Notification' in window && Notification.permission === 'granted'){
-    try { const reg = await navigator.serviceWorker.getRegistration(); reg ? reg.showNotification('Yad Yar', {body: it.title, icon:'icons/icon-192.png', tag:String(it.id)}) : new Notification('Yad Yar',{body:it.title}); } catch(e){}
+    try { 
+      const reg = await navigator.serviceWorker.getRegistration(); 
+      if(reg) {
+        reg.showNotification('یادآور یاد‌یار', {
+          body: it.title, 
+          icon: 'icons/icon-192.png', 
+          tag: String(it.id),
+          requireInteraction: true // ماندن روی صفحه مثل SMS تا تعامل کاربر
+        });
+      } else {
+        new Notification('یادآور یاد‌یار', { body: it.title, requireInteraction: true });
+      } 
+    } catch(e){}
+  } else if (NATIVE) {
+    // نمایش اعلان بومی با اولویت بالا و پاپ‌آپ روی صفحه
+    try {
+      await P.LocalNotifications.schedule({
+        notifications: [{
+          id: nid(it.id) + Math.floor(Math.random()*1000), 
+          title: 'یادآور یاد‌یار', 
+          body: it.title,
+          schedule: { at: new Date(Date.now() + 1000) },
+          sound: 'beep.wav',
+          channelId: 'yadyar_high_priority_channel'
+        }]
+      });
+    } catch(e){}
   }
-  if (it.rep){ const step = it.rep==='day'?864e5:6048e5; const n = {...it, id:Date.now()+Math.random(), fired:false, ts:it.ts+step}; while(n.ts<=Date.now()) n.ts+=step; it.done = true; items.push(n); }
-  persist(); render();
 }
-setInterval(() => { const now=Date.now(); items.filter(i=>!i.done && !i.fired && i.ts<=now).forEach(fire); }, 10000);
 
-/* ---------- نصب و آفلاین ---------- */
-let deferred = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#install').classList.remove('hidden'); });
-$('#install').onclick = async () => { if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#install').classList.add('hidden'); };
-if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* تایمر بررسی دائمی برای هشدار اولیه و Nagging (تکرار هر ۵ دقیقه تا زمان تیک خوردن) */
+setInterval(() => {
+  const now = Date.now();
+  let updated = false;
 
-async function nativeStart(){
-  const S = P.SpeechRecognition, opts = {language:'fa-IR', partialResults:true, popup:false, maxResults:1};
-  try {
-    const perm = await S.requestPermissions();
-    if (perm.speechRecognition !== 'granted'){ beepMute(false); wantOn = false; $('#hint').textContent = 'دسترسی میکروفون داده نشده.'; return; }
-    await S.removeAllListeners();
-    S.addListener('partialResults', d => { cur = (d.matches || [])[0] || cur; showText(); });
-    S.addListener('listeningState', d => { if (d.status === 'started'){ uiOn(); if (acc) showText(); } if (d.status === 'stopped'){ if (!wantOn) finish(); } });
-    uiOn();
-    await S.start(opts);
-  } catch(e){ beepMute(false); wantOn = false; uiOff(); $('#hint').textContent = 'ضبط انجام نشد.'; }
-}
+  items.forEach(i => {
+    // اگر یادآور انجام نشده و زمانش فرا رسیده
+    if (!i.done && i.ts <= now) {
+      // اگر هنوز هیچ‌وقت هشدار نگرفته، یا از آخرین هشدار Nagging اش ۵ دقیقه (۳۰۰۰۰۰ میلی‌ثانیه) گذشته
+      if (!i.fired || (now - (i.lastNag || i.ts) >= 300000)) {
+        fire(i);
+        i.fired = true;
+        i.lastNag = now;
+        updated = true;
+      }
+    }
+  });
+
+  if (updated) {
+    persist();
+    render();
+  }
+}, 10000);
+
+/* ---------- تنظیم اعلان بومی در اندروید با کانال با اولویت بالا ---------- */
 async function nativeSchedule(it){
   if (!NATIVE) return;
   try {
     const perm = await P.LocalNotifications.requestPermissions();
     if (perm.display !== 'granted') return;
-    const schedule = {at:new Date(it.ts), allowWhileIdle:true};
+
+    // ایجاد کانال اعلان با بالاترین اولویت برای نمایش Heads-up (روی صفحه مانند SMS)
+    try {
+      await P.LocalNotifications.createChannel({
+        id: 'yadyar_high_priority_channel',
+        name: 'یادآورهای مهم یاد‌یار',
+        importance: 5, // Importance High برای پاپ‌آپ روی صفحه
+        visibility: 1,
+        sound: 'beep.wav',
+        vibration: true
+      });
+    } catch(err){}
+
+    const schedule = { at: new Date(it.ts), allowWhileIdle: true };
     if (it.rep) schedule.every = it.rep;
-    await P.LocalNotifications.schedule({notifications:[{id:nid(it.id), title:'Yad Yar', body:it.title, schedule}]});
+
+    await P.LocalNotifications.schedule({
+      notifications: [{
+        id: nid(it.id), 
+        title: 'یادآور یاد‌یار', 
+        body: it.title, 
+        schedule,
+        channelId: 'yadyar_high_priority_channel'
+      }]
+    });
   } catch(e){}
 }
-async function nativeCancel(id){ if (NATIVE) try { await P.LocalNotifications.cancel({notifications:[{id:nid(id)}]}); } catch(e){} }
+
+async function nativeCancel(id){ 
+  if (NATIVE) {
+    try { 
+      await P.LocalNotifications.cancel({ notifications: [{ id: nid(id) }] }); 
+    } catch(e){} 
+  }
+}
 
 initShamsiPicker();
 if (NATIVE){
-  $('#muteRow').classList.remove('hidden'); $('#mutebeep').checked = muteOn();
-  $('#mutebeep').onchange = e => { try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} toast(e.target.checked ? 'روشن شد.' : 'خاموش شد.'); };
+  $('#muteRow').classList.remove('hidden'); 
+  $('#mutebeep').checked = muteOn();
+  $('#mutebeep').onchange = e => { 
+    try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} 
+    toast(e.target.checked ? 'روشن شد.' : 'خاموش شد.'); 
+  };
 }
 beepMute(false);
 render();
