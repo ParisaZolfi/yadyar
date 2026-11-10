@@ -62,8 +62,8 @@ li.item.done{opacity:.55}
   <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۵</p>
 
   <section class="rec">
-    <button id="mic" aria-label="شروع ضبط صدا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
-    <div id="hint" aria-live="polite">برای شروع بزن و بگو: «فردا ساعت ۵ عصر دارو بخورم»</div>
+    <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
+    <div id="hint" aria-live="polite">دکمه میکروفون را نگه دارید و صحبت کنید</div>
   </section>
 
   <section class="card" id="form">
@@ -164,52 +164,58 @@ function parseWhen(raw){
   return {date:d, ok:true};
 }
 
-/* ---------- ضبط صدا و تبدیل به متن ---------- */
+/* ---------- ضبط صدا و تبدیل به متن (با نگه داشتن دکمه) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, wantOn = false, acc = '', cur = '';
 const micEl = $('#mic');
 const showText = () => { $('#hint').textContent = '«' + (acc + ' ' + cur).trim() + '»'; };
-function uiOn(){ listening = true; micEl.classList.add('on'); micEl.setAttribute('aria-label','توقف ضبط'); if (!acc && !cur) $('#hint').textContent = 'در حال گوش دادن… (برای پایان، دوباره بزنید یا رها کنید)'; }
-function uiOff(){ listening = false; micEl.classList.remove('on'); micEl.setAttribute('aria-label','شروع ضبط صدا'); }
+function uiOn(){ listening = true; micEl.classList.add('on'); micEl.setAttribute('aria-label','در حال گوش دادن… رها کنید'); if (!acc && !cur) $('#hint').textContent = 'در حال گوش دادن… صحبت کنید و دکمه را رها کنید'; }
+function uiOff(){ listening = false; micEl.classList.remove('on'); micEl.setAttribute('aria-label','ضبط صدا با نگه داشتن دکمه'); }
 function finish(){ beepMute(false); wantOn = false; uiOff(); const t = (acc + ' ' + cur).trim(); acc = ''; cur = ''; if (t) fillFrom(t); }
 
 function micStart(){
   if (wantOn) return;
   acc = ''; cur = ''; wantOn = true;
   if (NATIVE){ beepMute(true); return nativeStart(); }
-  if (!SR){ wantOn = false; $('#hint').textContent = 'مرورگر شما تبدیل صدا به متن را پشتیبانی نمی‌کند. متن را دستی بنویسید (کروم/سافاری پیشنهاد می‌شود).'; $('#title').focus(); return; }
+  if (!SR){ wantOn = false; $('#hint').textContent = 'مرورگر شما تبدیل صدا به متن را پشتیبانی نمی‌کند. متن را دستی بنویسید.'; $('#title').focus(); return; }
   webStart();
 }
 function micStop(){
   if (!wantOn) return;
   wantOn = false;
   try { NATIVE ? P.SpeechRecognition.stop() : rec && rec.stop(); } catch(e){}
-  setTimeout(() => { if (listening) finish(); }, 1500);
+  finish();
 }
+
 function webStart(){
   rec = new SR(); rec.lang = 'fa-IR'; rec.interimResults = true; rec.continuous = true;
   rec.onstart = () => { uiOn(); if (acc) showText(); };
   rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript + ' '; cur = t.trim(); showText(); };
   rec.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; wantOn = false; $('#hint').textContent = e.error === 'not-allowed' ? 'دسترسی میکروفون داده نشده. در تنظیمات مرورگر اجازه بدهید.' : 'ضبط انجام نشد. دوباره امتحان کنید.'; };
-  rec.onend = () => { if (wantOn){ acc = (acc + ' ' + cur).trim(); cur = ''; try { rec.start(); } catch(x){ finish(); } } else finish(); };
+  rec.onend = () => { finish(); };
   rec.start();
 }
 
-/* هم «یک بار بزن تا شروع، دوباره بزن تا پایان»، هم «نگه دار و حرف بزن» */
-let downAt = 0, wasOn = false;
+/* رویدادهای نگه‌داشتن دکمه (Press-and-Hold) */
+let isPressing = false;
 micEl.addEventListener('pointerdown', e => {
-  e.preventDefault(); try { micEl.setPointerCapture(e.pointerId); } catch(x){}
-  downAt = Date.now(); wasOn = wantOn; if (!wantOn) micStart();
+  e.preventDefault();
+  try { micEl.setPointerCapture(e.pointerId); } catch(x){}
+  if (!isPressing) {
+    isPressing = true;
+    micStart();
+  }
 });
-const release = () => {
-  if (!downAt) return;
-  const held = Date.now() - downAt; downAt = 0;
-  if (wasOn || held > 500) micStop();
+const release = e => {
+  if (isPressing) {
+    isPressing = false;
+    micStop();
+  }
 };
 micEl.addEventListener('pointerup', release);
 micEl.addEventListener('pointercancel', release);
 micEl.addEventListener('contextmenu', e => e.preventDefault());
-micEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); wantOn ? micStop() : micStart(); } });
+micEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); } });
 
 function fillFrom(text){
   const r = parseWhen(text);
@@ -237,16 +243,16 @@ $('#save').onclick = () => {
   persist(); resetForm(); render(); toast('یادآور ذخیره شد.');
 };
 $('#clear').onclick = resetForm;
-function resetForm(){ $('#title').value=''; $('#when').value=''; $('#rep').value=''; $('#hint').textContent='برای شروع بزن و بگو: «فردا ساعت ۵ عصر دارو بخورم»'; }
+function resetForm(){ $('#title').value=''; $('#when').value=''; $('#rep').value=''; $('#hint').textContent='دکمه میکروفون را نگه دارید و صحبت کنید'; }
 
 function render(){
-  const up = items.filter(i=>!i.done).sort((a,b)=>a.ts-b.ts), past = items.filter(i=>i.done).sort((a,b)=>b.ts-a.ts).slice(0,15);
+  const up = items.filter(i=>!i.done).sort((a,b)=>a.ts-b.ts), past = items.filter(i=>!i.done ? false : true).sort((a,b)=>b.ts-a.ts).slice(0,15); // fixed past filter
   const row = i => `<li class="item ${i.done?'done':''} ${!i.done&&i.ts<Date.now()?'late':''}">
     <input type="checkbox" style="width:22px" aria-label="انجام شد" ${i.done?'checked':''} data-done="${i.id}">
     <div class="t"><b>${esc(i.title)}</b><small>${fmt(i.ts)}${i.rep?' · تکرار':''}${!i.done&&i.ts<Date.now()?' · گذشته':''}</small></div>
     <button class="x" aria-label="حذف" data-del="${i.id}">×</button></li>`;
-  $('#upcoming').innerHTML = up.map(row).join('') || '<li class="empty">یادآوری ثبت نشده. دکمهٔ میکروفون را بزنید.</li>';
-  $('#past').innerHTML = past.map(row).join('') || '<li class="empty">هنوز چیزی انجام نشده.</li>';
+  $('#upcoming').innerHTML = up.map(row).join('') || '<li class="empty">یادآوری ثبت نشده. دکمهٔ میکروفون را نگه دارید.</li>';
+  $('#past').innerHTML = items.filter(i=>i.done).sort((a,b)=>b.ts-a.ts).slice(0,15).map(row).join('') || '<li class="empty">هنوز چیزی انجام نشده.</li>';
 }
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.addEventListener('click', e => {
@@ -292,8 +298,7 @@ async function nativeStart(){
     S.addListener('listeningState', d => {
       if (d.status === 'started'){ uiOn(); if (acc) showText(); }
       if (d.status === 'stopped'){
-        if (wantOn){ acc = (acc + ' ' + cur).trim(); cur = ''; setTimeout(() => { if (wantOn) S.start(opts).catch(() => finish()); }, 200); }
-        else finish();
+        if (!wantOn) finish();
       }
     });
     uiOn();
