@@ -18,6 +18,23 @@ jobs:
         run: sed -i 's#</manifest>#    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Apply Yad Yar launcher icons
         run: cp -r resources/android/res/. android/app/src/main/res/
+      - name: Notification permissions + alarm sound
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <application#' $M
+          mkdir -p android/app/src/main/res/raw
+          python3 - <<'PY'
+          import wave, struct, math
+          sr = 22050
+          w = wave.open('android/app/src/main/res/raw/beep.wav', 'wb')
+          w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+          buf = bytearray()
+          for _ in range(4):
+              for i in range(int(sr * 0.25)):
+                  buf += struct.pack('<h', int(22000 * math.sin(2 * math.pi * 880 * i / sr)))
+              buf += b'\x00\x00' * int(sr * 0.15)
+          w.writeframes(bytes(buf)); w.close()
+          PY
       - name: Add BeepMute plugin (silences recognizer start/stop beeps)
         run: |
           D=android/app/src/main/java/ir/nudgemate/app
