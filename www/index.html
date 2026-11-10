@@ -62,7 +62,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۰</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۱</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -372,7 +372,7 @@ function parseTimeOnly(text, d, foundDate = false){
   return {date:d, ok:true};
 }
 
-/* ---------- بخش ضبط صدا (دست‌نخورده و کاملاً سالم) ---------- */
+/* ---------- بخش ضبط صدا (بومی و وب) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false, wantOn = false, acc = '', cur = '';
 const micEl = $('#mic');
@@ -393,6 +393,19 @@ function micStop(){
   wantOn = false;
   try { NATIVE ? P.SpeechRecognition.stop() : rec && rec.stop(); } catch(e){}
   finish();
+}
+
+async function nativeStart(){
+  const S = P.SpeechRecognition, opts = {language:'fa-IR', partialResults:true, popup:false, maxResults:1};
+  try {
+    const perm = await S.requestPermissions();
+    if (perm.speechRecognition !== 'granted'){ beepMute(false); wantOn = false; $('#hint').textContent = 'دسترسی میکروفون داده نشده.'; return; }
+    await S.removeAllListeners();
+    S.addListener('partialResults', d => { cur = (d.matches || [])[0] || cur; showText(); });
+    S.addListener('listeningState', d => { if (d.status === 'started'){ uiOn(); if (acc) showText(); } if (d.status === 'stopped'){ if (!wantOn) finish(); } });
+    uiOn();
+    await S.start(opts);
+  } catch(e){ beepMute(false); wantOn = false; uiOff(); $('#hint').textContent = 'ضبط انجام نشد.'; }
 }
 
 function webStart(){
@@ -527,14 +540,13 @@ async function fire(it){
           body: it.title, 
           icon: 'icons/icon-192.png', 
           tag: String(it.id),
-          requireInteraction: true // ماندن روی صفحه مثل SMS تا تعامل کاربر
+          requireInteraction: true
         });
       } else {
         new Notification('یادآور یاد‌یار', { body: it.title, requireInteraction: true });
       } 
     } catch(e){}
   } else if (NATIVE) {
-    // نمایش اعلان بومی با اولویت بالا و پاپ‌آپ روی صفحه
     try {
       await P.LocalNotifications.schedule({
         notifications: [{
@@ -550,15 +562,12 @@ async function fire(it){
   }
 }
 
-/* تایمر بررسی دائمی برای هشدار اولیه و Nagging (تکرار هر ۵ دقیقه تا زمان تیک خوردن) */
 setInterval(() => {
   const now = Date.now();
   let updated = false;
 
   items.forEach(i => {
-    // اگر یادآور انجام نشده و زمانش فرا رسیده
     if (!i.done && i.ts <= now) {
-      // اگر هنوز هیچ‌وقت هشدار نگرفته، یا از آخرین هشدار Nagging اش ۵ دقیقه (۳۰۰۰۰۰ میلی‌ثانیه) گذشته
       if (!i.fired || (now - (i.lastNag || i.ts) >= 300000)) {
         fire(i);
         i.fired = true;
@@ -574,19 +583,17 @@ setInterval(() => {
   }
 }, 10000);
 
-/* ---------- تنظیم اعلان بومی در اندروید با کانال با اولویت بالا ---------- */
 async function nativeSchedule(it){
   if (!NATIVE) return;
   try {
     const perm = await P.LocalNotifications.requestPermissions();
     if (perm.display !== 'granted') return;
 
-    // ایجاد کانال اعلان با بالاترین اولویت برای نمایش Heads-up (روی صفحه مانند SMS)
     try {
       await P.LocalNotifications.createChannel({
         id: 'yadyar_high_priority_channel',
         name: 'یادآورهای مهم یاد‌یار',
-        importance: 5, // Importance High برای پاپ‌آپ روی صفحه
+        importance: 5,
         visibility: 1,
         sound: 'beep.wav',
         vibration: true
