@@ -280,7 +280,7 @@ const fmt = ts => {
   const p = n => String(n).padStart(2,'0');
   return `${weekDays[d.getDay()]}، ${jd} ${monthNames[jm]} ${jy} - ساعت ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
-function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',3500); }
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',6000); }
 
 /* ---------- تبدیل جامع کلمات عددی فارسی به عدد رقمی (پوشش کامل تمام اعداد صوتی) ---------- */
 const WORD_NUMS = {
@@ -467,7 +467,7 @@ function fillFrom(text){
 }
 
 /* ---------- ذخیره و مدیریت پیشرفته اعلان‌ها ---------- */
-$('#save').onclick = () => {
+$('#save').onclick = async () => {
   const title = $('#title').value.trim(), when = $('#when').value;
   if (!title) return toast('متن یادآور را بنویسید یا بگویید.');
   if (!when) return toast('زمان یادآوری را انتخاب کنید.');
@@ -483,11 +483,12 @@ $('#save').onclick = () => {
     lastNag: 0
   };
   items.push(it); 
-  nativeSchedule(it);
   persist(); 
   resetForm(); 
   render(); 
-  toast('یادآور با موفقیت ذخیره شد.');
+  toast('در حال ثبت یادآور...');
+  const res = await nativeSchedule(it);
+  toast(res || 'یادآور با موفقیت ذخیره شد.');
 };
 
 $('#clear').onclick = resetForm;
@@ -528,7 +529,6 @@ $('#notif').onclick = async () => {
   if (NATIVE){ 
     try {
       const r = await LN.requestPermissions(); 
-      if (r.display === 'granted') await ensureChannel();
       return toast(r.display === 'granted' ? 'اعلان با موفقیت فعال شد.' : 'دسترسی اعلان داده نشد. از تنظیمات گوشی فعالش کنید.'); 
     } catch(e){ return toast('خطای اعلان: ' + (e.message || e)); }
   }
@@ -569,16 +569,14 @@ async function fire(it){
         new Notification('یادآور یاد‌یار', { body: it.title, requireInteraction: true });
       } 
     } catch(e){}
-  } else if (NATIVE) {
+  } else if (NATIVE && it.fired) { // تکرار یادآوری؛ اولین اعلان را خود زمان‌بندی بومی می‌دهد
     try {
       await LN.schedule({
         notifications: [{
           id: nid(it.id) + Math.floor(Math.random()*1000), 
           title: 'یادآور یاد‌یار', 
           body: it.title,
-          schedule: { at: new Date(Date.now() + 1000) },
-          sound: 'beep.wav',
-          channelId: 'yadyar_alarm_v2'
+          schedule: { at: new Date(Date.now() + 1000) }
         }]
       });
     } catch(e){ toast('خطای اعلان: ' + (e.message || e)); }
@@ -618,12 +616,20 @@ async function ensureChannel(){
 }
 
 async function nativeSchedule(it){
-  if (!NATIVE) return;
-  if (!LN) return toast('پلاگین اعلان در برنامه پیدا نشد.');
+  if (!NATIVE) return '';
+  if (!LN) return 'پلاگین اعلان در برنامه پیدا نشد.';
   try {
-    const perm = await LN.requestPermissions();
-    if (perm.display !== 'granted') return toast('اجازه اعلان داده نشده است. از تنظیمات گوشی فعالش کنید.');
-    try { await ensureChannel(); } catch(err){ toast('خطای کانال اعلان: ' + (err.message || err)); }
+    let perm = await LN.checkPermissions();
+    if (perm.display !== 'granted') perm = await LN.requestPermissions();
+    if (perm.display !== 'granted') return 'اجازه اعلان داده نشده است. از تنظیمات گوشی فعالش کنید.';
+    let exactNote = '';
+    try {
+      const ex = await LN.checkExactNotificationSetting();
+      if (ex.exact_alarm !== 'granted') {
+        exactNote = ' (آلارم دقیق مجاز نیست؛ ممکن است با تأخیر بیاید)';
+        try { await LN.changeExactNotificationSetting(); } catch(e){}
+      }
+    } catch(e){}
 
     const schedule = { at: new Date(it.ts), allowWhileIdle: true };
     if (it.rep) schedule.every = it.rep;
@@ -633,11 +639,14 @@ async function nativeSchedule(it){
         id: nid(it.id), 
         title: 'یادآور یاد‌یار', 
         body: it.title, 
-        schedule,
-        channelId: 'yadyar_alarm_v2'
+        schedule
       }]
     });
-  } catch(e){ toast('خطا در زمان‌بندی اعلان: ' + (e.message || e)); }
+    const pend = await LN.getPending();
+    const p2 = n => String(n).padStart(2, '0');
+    const d = new Date(it.ts);
+    return 'اعلان برای ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' ثبت شد (' + (pend.notifications || []).length + ' در صف)' + exactNote;
+  } catch(e){ return 'خطا در زمان‌بندی اعلان: ' + (e.message || e); }
 }
 
 async function nativeCancel(id){ 
@@ -649,35 +658,11 @@ async function nativeCancel(id){
 }
 
 
-/* ---------- تست و عیب‌یابی اعلان ---------- */
+/* ---------- تست: دقیقاً مثل ذخیرهٔ یادآور، ۲ دقیقه بعد ---------- */
 $('#testnotif').onclick = async () => {
-  const out = [];
-  try {
-    out.push('پلاگین: ' + (LN ? 'موجود' : 'پیدا نشد'));
-    if (!LN) return alert(out.join('\n'));
-    const pr = await LN.checkPermissions();
-    out.push('اجازه اعلان: ' + pr.display);
-    if (pr.display !== 'granted') {
-      const r = await LN.requestPermissions();
-      out.push('بعد از درخواست: ' + r.display);
-    }
-    try { const ex = await LN.checkExactNotificationSetting(); out.push('آلارم دقیق: ' + ex.exact_alarm); } catch(e){ out.push('آلارم دقیق: نامشخص'); }
-    try { await ensureChannel(); out.push('کانال: ساخته شد'); } catch(e){ out.push('کانال: خطا ' + (e.message || e)); }
-    try {
-      const ch = await LN.listChannels();
-      const c = (ch.channels || []).find(x => x.id === 'yadyar_alarm_v2');
-      out.push('اهمیت کانال: ' + (c ? c.importance : 'یافت نشد'));
-    } catch(e){}
-    await LN.schedule({ notifications: [{
-      id: 999001, title: 'تست یاد‌یار', body: 'اگر این را می‌بینید اعلان کار می‌کند',
-      schedule: { at: new Date(Date.now() + 15000), allowWhileIdle: true },
-      channelId: 'yadyar_alarm_v2'
-    }]});
-    const pend = await LN.getPending();
-    out.push('در صف: ' + (pend.notifications || []).length);
-    out.push('\nبرنامه را ببندید؛ تا ۱۵ ثانیه دیگر اعلان باید بیاید.');
-  } catch(e){ out.push('خطا: ' + (e.message || e)); }
-  alert(out.join('\n'));
+  const it = { id: Date.now(), title: 'تست یاد‌یار', ts: Date.now() + 120000, rep: '', done: false, fired: false, lastNag: 0 };
+  const res = await nativeSchedule(it);
+  alert(res + '\n\nحالا برنامه را ببندید (یا در پس‌زمینه بگذارید) و ۲ دقیقه صبر کنید.');
 };
 
 initShamsiPicker();
