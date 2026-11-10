@@ -59,7 +59,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۵</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۶</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -115,53 +115,103 @@ let items = [];
 try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { items = []; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
 
-/* ---------- ابزارهای کمکی ---------- */
+/* ---------- ابزارهای کمکی (ظاهر کاملاً شمسی) ---------- */
 const faDigits = '۰۱۲۳۴۵۶۷۸۹', arDigits = '٠١٢٣٤٥٦٧٨٩';
 const normDigits = s => s.replace(/[۰-۹]/g, d => faDigits.indexOf(d)).replace(/[٠-٩]/g, d => arDigits.indexOf(d));
 const fmt = ts => new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'}).format(new Date(ts));
 const toLocalInput = d => { const p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',3500); }
 
-/* ---------- تشخیص زمان از متن فارسی ---------- */
-const ONES={'یک':1,'یه':1,'دو':2,'سه':3,'چهار':4,'پنج':5,'شش':6,'هفت':7,'هشت':8,'نه':9};
-const TEENS={'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'شانزده':16,'هفده':17,'هجده':18,'نوزده':19};
-const TENS={'بیست':20,'سی':30,'چهل':40,'پنجاه':50,'شصت':60};
-const numWordRe = new RegExp('(?<![\\u0600-\\u06FF])(?:(' + Object.keys(TENS).join('|') + ')(?:\\s+و\\s+(' + Object.keys(ONES).join('|') + '))?|(' + Object.keys(TEENS).join('|') + ')|(' + Object.keys(ONES).join('|') + '))(?![\\u0600-\\u06FF])', 'g');
-function normText(raw){
-  let t = normDigits(raw).replace(/\u200c/g, ' ');
-  t = t.replace(numWordRe, (m, tn, on, te, o, off, str) => {
-    const after = str.slice(off + m.length), before = str.slice(0, off);
-    if (!/^\s*(دقیقه|ساعت|روز)/.test(after) && !/ساعت\s*$/.test(before)) return m;
-    return String(tn ? TENS[tn] + (on ? ONES[on] : 0) : te ? TEENS[te] : ONES[o]);
-  });
-  return t.replace(/\s+/g, ' ');
-}
+/* ---------- تشخیص پیشرفته زمان و بازه‌های فارسی ---------- */
+const ONES={'یک':1,'یه':1,'دو':2,'سه':3,'چهار':4,'پنج':5,'شش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'شانزده':16,'هفده':17,'هجده':18,'نوزده':19,'بیست':20};
+const DAYS_MAP = {'شنبه':6, 'یکشنبه':0, 'دوشنبه':1, 'سه‌شنبه':2, 'سه شنبه':2, 'چهارشنبه':3, 'پنجشنبه':4, 'جمعه':5};
+
 function parseWhen(raw){
   const text = normText(raw), now = new Date(), d = new Date(now);
   const AFTER = '(?:دیگه|دیگر|بعد)';
   let m;
+
+  // ۱. بررسی ربع یا نیم ساعت دیگر
   if (new RegExp('ربع\\s*(?:ساعت\\s*)?' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+15); return {date:d, ok:true}; }
   if (new RegExp('نیم\\s*ساعت\\s*' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+30); return {date:d, ok:true}; }
   m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*نیم\\s*' + AFTER));
   if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + 30); return {date:d, ok:true}; }
   m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*(\\d+)\\s*دقیقه\\s*' + AFTER));
   if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + (+m[2])); return {date:d, ok:true}; }
-  m = text.match(new RegExp('(\\d+)\\s*(دقیقه|ساعت|روز)\\s*' + AFTER));
-  if (m){ const n = +m[1]; if (m[2]==='دقیقه') d.setMinutes(d.getMinutes()+n); else if (m[2]==='ساعت') d.setHours(d.getHours()+n); else d.setDate(d.getDate()+n); return {date:d, ok:true}; }
 
-  let found = false, dayShift = null;
-  if (/پس\s*فردا/.test(text)) dayShift = 2; else if (/فردا/.test(text)) dayShift = 1; else if (/امروز/.test(text)) dayShift = 0;
-  if (dayShift !== null){ d.setDate(d.getDate()+dayShift); found = true; }
-  m = text.match(/ساعت\s*(\d{1,2})(?:\s*[:٫]\s*(\d{2}))?(?:\s*و\s*(\d{1,2})\s*دقیقه|\s*و\s*(نیم)|\s*و\s*(ربع))?/);
+  // ۲. بازه‌های عددی چند دقیقه، ساعت، روز، هفته، ماه، سال بعد/دیگر
+  m = text.match(new RegExp('(\\d+)\\s*(دقیقه|ساعت|روز|هفته|ماه|سال)\\s*' + AFTER));
+  if (m){
+    const n = +m[1], unit = m[2];
+    if (unit==='دقیقه') d.setMinutes(d.getMinutes()+n);
+    else if (unit==='ساعت') d.setHours(d.getHours()+n);
+    else if (unit==='روز') d.setDate(d.getDate()+n);
+    else if (unit==='هفته') d.setDate(d.getDate()+(n*7));
+    else if (unit==='ماه') d.setMonth(d.getMonth()+n);
+    else if (unit==='سال') d.setFullYear(d.getFullYear()+n);
+    return {date:d, ok:true};
+  }
+
+  // ۳. عبارات خاص مثل "ماه بعد"، "سال آینده"، "هفته بعد"
+  if (/هفته\s*(?:بعد|آینده)/.test(text)){ d.setDate(d.getDate()+7); return parseTimeOnly(text, d); }
+  if (/ماه\s*(?:بعد|آینده)/.test(text)){ d.setMonth(d.getMonth()+1); return parseTimeOnly(text, d); }
+  if (/سال\s*(?:بعد|آینده)/.test(text)){ d.setFullYear(d.getFullYear()+1); return parseTimeOnly(text, d); }
+
+  // ۴. روزهای هفته و هفته‌ی بعد (مثلا شنبه هفته بعد)
+  let dayShift = null;
+  let targetDayOfWeek = null;
+
+  for (let key in DAYS_MAP) {
+    if (text.includes(key)) {
+      targetDayOfWeek = DAYS_MAP[key];
+      break;
+    }
+  }
+
+  if (/پس\s*فردا/.test(text)) dayShift = 2;
+  else if (/فردا/.test(text)) dayShift = 1;
+  else if (/امروز/.test(text)) dayShift = 0;
+  else if (targetDayOfWeek !== null) {
+    const currentDay = now.getDay(); // شنبه یا یکشنبه ...
+    // محاسبه فاصله تا روز مورد نظر
+    let diff = (targetDayOfWeek - currentDay + 7) % 7;
+    if (diff === 0) diff = 7; // اگر امروز خودش بود ولی اسمش آمد، هفته بعد حساب شود یا پیش‌فرض
+    
+    // اگر عبارت "هفته بعد" یا "هفته آینده" همراهش بود ۷ روز دیگر اضافه کن
+    if (/هفته\s*(?:بعد|آینده)/.test(text) && diff < 7) {
+      diff += 7;
+    }
+    dayShift = diff;
+  }
+
+  if (dayShift !== null){
+    d.setDate(d.getDate() + dayShift);
+    return parseTimeOnly(text, d, true);
+  }
+
+  // اگر زمان مشخص نشد
+  const x = new Date(now.getTime() + 3600e3); 
+  x.setSeconds(0,0); 
+  return {date:x, ok:false};
+}
+
+function parseTimeOnly(text, d, foundDate = false){
+  const now = new Date();
+  const m = text.match(/ساعت\s*(\d{1,2})(?:\s*[:٫]\s*(\d{2}))?(?:\s*و\s*(\d{1,2})\s*دقیقه|\s*و\s*(نیم)|\s*و\s*(ربع))?/);
   if (m){
     let h=+m[1], min = m[2]?+m[2]: m[3]?+m[3]: m[4]?30: m[5]?15:0;
     const pm = /(عصر|شب|بعد\s*از\s*ظهر|بعدازظهر)/.test(text), noon = /ظهر/.test(text) && !pm, am = /صبح/.test(text);
     if (pm && h<12) h+=12; else if (noon && h<7) h+=12; else if (am && h===12) h=0;
-    d.setHours(h, min, 0, 0); found = true;
-    if (dayShift === null && d <= now) d.setDate(d.getDate()+1);
-  } else if (found){ d.setHours(9,0,0,0); }
-  if (!found){ const x = new Date(now.getTime() + 3600e3); x.setSeconds(0,0); return {date:x, ok:false}; }
+    d.setHours(h, min, 0, 0);
+  } else if (foundDate) {
+    d.setHours(9,0,0,0); // پیش‌فرض ساعت ۹ صبح برای روزهای آینده بدون ساعت مشخص
+  }
   return {date:d, ok:true};
+}
+
+function normText(raw){
+  let t = normDigits(raw).replace(/\u200c/g, ' ');
+  return t.replace(/\s+/g, ' ');
 }
 
 /* ---------- ضبط صدا و تبدیل به متن (با نگه داشتن دکمه) ---------- */
@@ -177,7 +227,7 @@ function micStart(){
   if (wantOn) return;
   acc = ''; cur = ''; wantOn = true;
   if (NATIVE){ beepMute(true); return nativeStart(); }
-  if (!SR){ wantOn = false; $('#hint').textContent = 'مرورگر شما تبدیل صدا به متن را پشتیبانی نمی‌کند. متن را دستی بنویسید.'; $('#title').focus(); return; }
+  if (!SR){ wantOn = false; $('#hint').textContent = 'مرورگر شما تبدیل صدا به متن را پشتیبانی نمی‌کند.'; $('#title').focus(); return; }
   webStart();
 }
 function micStop(){
@@ -191,26 +241,19 @@ function webStart(){
   rec = new SR(); rec.lang = 'fa-IR'; rec.interimResults = true; rec.continuous = true;
   rec.onstart = () => { uiOn(); if (acc) showText(); };
   rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript + ' '; cur = t.trim(); showText(); };
-  rec.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; wantOn = false; $('#hint').textContent = e.error === 'not-allowed' ? 'دسترسی میکروفون داده نشده. در تنظیمات مرورگر اجازه بدهید.' : 'ضبط انجام نشد. دوباره امتحان کنید.'; };
+  rec.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; wantOn = false; $('#hint').textContent = 'ضبط انجام نشد. دوباره امتحان کنید.'; };
   rec.onend = () => { finish(); };
   rec.start();
 }
 
-/* رویدادهای نگه‌داشتن دکمه (Press-and-Hold) */
 let isPressing = false;
 micEl.addEventListener('pointerdown', e => {
   e.preventDefault();
   try { micEl.setPointerCapture(e.pointerId); } catch(x){}
-  if (!isPressing) {
-    isPressing = true;
-    micStart();
-  }
+  if (!isPressing) { isPressing = true; micStart(); }
 });
 const release = e => {
-  if (isPressing) {
-    isPressing = false;
-    micStop();
-  }
+  if (isPressing) { isPressing = false; micStop(); }
 };
 micEl.addEventListener('pointerup', release);
 micEl.addEventListener('pointercancel', release);
@@ -220,8 +263,8 @@ micEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ')
 function fillFrom(text){
   const r = parseWhen(text);
   let title = normText(text)
-    .replace(/(?:\d+\s*ساعت\s*(?:و\s*(?:نیم|\d+\s*دقیقه)\s*)?|\d+\s*(?:دقیقه|روز)\s*|(?:یک\s+)?(?:نیم|ربع)\s*(?:ساعت\s*)?)(?:دیگه|دیگر|بعد)/g, ' ')
-    .replace(/(پس\s*فردا|فردا|امروز)/g, ' ')
+    .replace(/(?:\d+\s*(?:ساعت|روز|هفته|ماه|سال)\s*(?:و\s*(?:نیم|\d+\s*دقیقه)\s*)?|\d+\s*(?:دقیقه|روز)\s*|(?:یک\s+)?(?:نیم|ربع)\s*(?:ساعت\s*)?)(?:دیگه|دیگر|بعد)/g, ' ')
+    .replace(/(شنبه|یکشنبه|دوشنبه|سه‌شنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه|پس\s*فردا|فردا|امروز|هفته\s*بعد|ماه\s*بعد|سال\s*بعد)/g, ' ')
     .replace(/ساعت\s*\d{1,2}(?:\s*[:٫]\s*\d{2})?(?:\s*و\s*(?:نیم|ربع|\d{1,2}\s*دقیقه))?/g, ' ')
     .replace(/(صبح|ظهر|عصر|شب|بعد\s*از\s*ظهر)/g, ' ')
     .replace(/(?:^|\s)(?:یادم\s*بنداز(?:\s*که)?|یادم\s*باشه(?:\s*که)?|یادآوری\s*کن|یادآور)(?=\s|$)/g, ' ')
@@ -246,7 +289,7 @@ $('#clear').onclick = resetForm;
 function resetForm(){ $('#title').value=''; $('#when').value=''; $('#rep').value=''; $('#hint').textContent='دکمه میکروفون را نگه دارید و صحبت کنید'; }
 
 function render(){
-  const up = items.filter(i=>!i.done).sort((a,b)=>a.ts-b.ts), past = items.filter(i=>!i.done ? false : true).sort((a,b)=>b.ts-a.ts).slice(0,15); // fixed past filter
+  const up = items.filter(i=>!i.done).sort((a,b)=>a.ts-b.ts);
   const row = i => `<li class="item ${i.done?'done':''} ${!i.done&&i.ts<Date.now()?'late':''}">
     <input type="checkbox" style="width:22px" aria-label="انجام شد" ${i.done?'checked':''} data-done="${i.id}">
     <div class="t"><b>${esc(i.title)}</b><small>${fmt(i.ts)}${i.rep?' · تکرار':''}${!i.done&&i.ts<Date.now()?' · گذشته':''}</small></div>
@@ -263,10 +306,10 @@ document.addEventListener('click', e => {
 
 /* ---------- اعلان ---------- */
 $('#notif').onclick = async () => {
-  if (NATIVE){ const r = await P.LocalNotifications.requestPermissions(); return toast(r.display === 'granted' ? 'اعلان فعال شد.' : 'اعلان فعال نشد. از تنظیمات گوشی اجازه دهید.'); }
+  if (NATIVE){ const r = await P.LocalNotifications.requestPermissions(); return toast(r.display === 'granted' ? 'اعلان فعال شد.' : 'اعلان فعال نشد.'); }
   if (!('Notification' in window)) return toast('این مرورگر اعلان را پشتیبانی نمی‌کند.');
   const p = await Notification.requestPermission();
-  toast(p === 'granted' ? 'اعلان فعال شد.' : 'اعلان فعال نشد. از تنظیمات مرورگر اجازه دهید.');
+  toast(p === 'granted' ? 'اعلان فعال شد.' : 'اعلان فعال نشد.');
 };
 function beep(){ try{ const c=new (window.AudioContext||window.webkitAudioContext)(), o=c.createOscillator(), g=c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value=880; g.gain.value=.15; o.start(); setTimeout(()=>{o.stop();c.close();},450);}catch(e){} }
 async function fire(it){
@@ -286,30 +329,23 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 $('#install').onclick = async () => { if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('#install').classList.add('hidden'); };
 if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-
-/* ---------- حالت نصبی (اندروید): صدا و اعلان بومی ---------- */
 async function nativeStart(){
   const S = P.SpeechRecognition, opts = {language:'fa-IR', partialResults:true, popup:false, maxResults:1};
   try {
     const perm = await S.requestPermissions();
-    if (perm.speechRecognition !== 'granted'){ beepMute(false); wantOn = false; $('#hint').textContent = 'دسترسی میکروفون داده نشده. از تنظیمات گوشی اجازه دهید.'; return; }
+    if (perm.speechRecognition !== 'granted'){ beepMute(false); wantOn = false; $('#hint').textContent = 'دسترسی میکروفون داده نشده.'; return; }
     await S.removeAllListeners();
     S.addListener('partialResults', d => { cur = (d.matches || [])[0] || cur; showText(); });
-    S.addListener('listeningState', d => {
-      if (d.status === 'started'){ uiOn(); if (acc) showText(); }
-      if (d.status === 'stopped'){
-        if (!wantOn) finish();
-      }
-    });
+    S.addListener('listeningState', d => { if (d.status === 'started'){ uiOn(); if (acc) showText(); } if (d.status === 'stopped'){ if (!wantOn) finish(); } });
     uiOn();
     await S.start(opts);
-  } catch(e){ beepMute(false); wantOn = false; uiOff(); $('#hint').textContent = 'ضبط انجام نشد: ' + ((e && (e.message || e.code)) || e); }
+  } catch(e){ beepMute(false); wantOn = false; uiOff(); $('#hint').textContent = 'ضبط انجام نشد.'; }
 }
 async function nativeSchedule(it){
   if (!NATIVE) return;
   try {
     const perm = await P.LocalNotifications.requestPermissions();
-    if (perm.display !== 'granted') return toast('برای اعلان، اجازهٔ نوتیفیکیشن را بدهید.');
+    if (perm.display !== 'granted') return;
     const schedule = {at:new Date(it.ts), allowWhileIdle:true};
     if (it.rep) schedule.every = it.rep;
     await P.LocalNotifications.schedule({notifications:[{id:nid(it.id), title:'Yad Yar', body:it.title, schedule}]});
@@ -320,7 +356,7 @@ async function nativeCancel(id){ if (NATIVE) try { await P.LocalNotifications.ca
 $('#when').value = toLocalInput(new Date(Date.now()+3600e3));
 if (NATIVE){
   $('#muteRow').classList.remove('hidden'); $('#mutebeep').checked = muteOn();
-  $('#mutebeep').onchange = e => { try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} toast(e.target.checked ? 'روشن شد. اگر ضبط مشکل پیدا کرد، خاموشش کنید.' : 'خاموش شد.'); };
+  $('#mutebeep').onchange = e => { try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} toast(e.target.checked ? 'روشن شد.' : 'خاموش شد.'); };
 }
 beepMute(false);
 render();
