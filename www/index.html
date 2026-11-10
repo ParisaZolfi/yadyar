@@ -60,7 +60,7 @@ li.item.done{opacity:.55}
 <body>
 <main>
   <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۷</p>
+  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۸</p>
 
   <section class="rec">
     <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
@@ -136,7 +136,19 @@ function updateShamsiPreview(){
 }
 $('#when').oninput = updateShamsiPreview;
 
-/* ---------- تشخیص پیشرفته زمان و بازه‌های فارسی (پشتیبانی از چند هفته بعد) ---------- */
+/* ---------- تبدیل کلمات عددی به ارقام در متن فارسی ---------- */
+const WORD_NUMS = {'یک':1, 'یه':1, 'دو':2, 'سه':3, 'چهار':4, 'پنج':5, 'شش':6, 'هفت':7, 'هشت':8, 'نه':9, 'ده':10, 'یازده':11, 'دوازده':12};
+
+function normText(raw){
+  let t = normDigits(raw).replace(/\u200c/g, ' ');
+  for (let word in WORD_NUMS) {
+    const regex = new RegExp(word + '\\s*(دقیقه|ساعت|روز|هفته|ماه|سال)', 'g');
+    t = t.replace(regex, WORD_NUMS[word] + ' $1');
+  }
+  return t.replace(/\s+/g, ' ');
+}
+
+/* ---------- تشخیص پیشرفته زمان و بازه‌های فارسی ---------- */
 const DAYS_MAP = {'شنبه':6, 'یکشنبه':0, 'دوشنبه':1, 'سه‌شنبه':2, 'سه شنبه':2, 'چهارشنبه':3, 'پنجشنبه':4, 'جمعه':5};
 
 function parseWhen(raw){
@@ -191,9 +203,8 @@ function parseWhen(raw){
   else if (targetDayOfWeek !== null) {
     const currentDay = now.getDay();
     let diff = (targetDayOfWeek - currentDay + 7) % 7;
-    if (diff === 0) diff = 7; // اگر امروز خودش بود، هفته آینده حساب شود
+    if (diff === 0) diff = 7; 
     
-    // اعمال ضریب هفته (مثلا دو هفته بعد یعنی دو هفته کامل به روز مورد نظر اضافه شود)
     if (weeksAhead > 0) {
       diff += (weeksAhead - 1) * 7;
     }
@@ -221,11 +232,6 @@ function parseTimeOnly(text, d, foundDate = false){
     d.setHours(9,0,0,0);
   }
   return {date:d, ok:true};
-}
-
-function normText(raw){
-  let t = normDigits(raw).replace(/\u200c/g, ' ');
-  return t.replace(/\s+/g, ' ');
 }
 
 /* ---------- ضبط صدا و تبدیل به متن ---------- */
