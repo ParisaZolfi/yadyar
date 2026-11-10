@@ -111,6 +111,7 @@ li.item.done{opacity:.55}
   <label class="opt hidden" id="muteRow"><input type="checkbox" id="mutebeep"> بی‌صدا کردن بوق ضبط (آزمایشی)</label>
   <div class="bar">
     <button class="btn alt" id="notif">فعال‌سازی اعلان</button>
+    <button class="btn alt hidden" id="testnotif">تست اعلان</button>
     <button class="btn alt hidden" id="install">نصب اپلیکیشن</button>
   </div>
 </main>
@@ -647,9 +648,42 @@ async function nativeCancel(id){
   }
 }
 
+
+/* ---------- تست و عیب‌یابی اعلان ---------- */
+$('#testnotif').onclick = async () => {
+  const out = [];
+  try {
+    out.push('پلاگین: ' + (LN ? 'موجود' : 'پیدا نشد'));
+    if (!LN) return alert(out.join('\n'));
+    const pr = await LN.checkPermissions();
+    out.push('اجازه اعلان: ' + pr.display);
+    if (pr.display !== 'granted') {
+      const r = await LN.requestPermissions();
+      out.push('بعد از درخواست: ' + r.display);
+    }
+    try { const ex = await LN.checkExactNotificationSetting(); out.push('آلارم دقیق: ' + ex.exact_alarm); } catch(e){ out.push('آلارم دقیق: نامشخص'); }
+    try { await ensureChannel(); out.push('کانال: ساخته شد'); } catch(e){ out.push('کانال: خطا ' + (e.message || e)); }
+    try {
+      const ch = await LN.listChannels();
+      const c = (ch.channels || []).find(x => x.id === 'yadyar_alarm_v2');
+      out.push('اهمیت کانال: ' + (c ? c.importance : 'یافت نشد'));
+    } catch(e){}
+    await LN.schedule({ notifications: [{
+      id: 999001, title: 'تست یاد‌یار', body: 'اگر این را می‌بینید اعلان کار می‌کند',
+      schedule: { at: new Date(Date.now() + 15000), allowWhileIdle: true },
+      channelId: 'yadyar_alarm_v2'
+    }]});
+    const pend = await LN.getPending();
+    out.push('در صف: ' + (pend.notifications || []).length);
+    out.push('\nبرنامه را ببندید؛ تا ۱۵ ثانیه دیگر اعلان باید بیاید.');
+  } catch(e){ out.push('خطا: ' + (e.message || e)); }
+  alert(out.join('\n'));
+};
+
 initShamsiPicker();
 if (NATIVE){
   $('#muteRow').classList.remove('hidden'); 
+  $('#testnotif').classList.remove('hidden');
   $('#mutebeep').checked = muteOn();
   $('#mutebeep').onchange = e => { 
     try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} 
