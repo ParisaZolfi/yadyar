@@ -57,6 +57,16 @@ li.item.done{opacity:.55}
 .opt{display:flex;gap:8px;align-items:center;margin-top:16px;color:var(--mute);font-size:.85rem}
 .opt input{width:auto;accent-color:var(--ink)}
 #shamsiSummary{background:#FFF2EE;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:6px;font-size:0.9rem;color:var(--accent-d);font-weight:700;text-align:center;}
+#gifts .sub{text-align:start}
+.gtot{background:#FFF2EE;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.88rem;line-height:1.9}
+.gtot b{color:var(--accent-d)}
+li.item.gift{align-items:flex-start}
+li.item.gift .t small{display:block}
+.gbadge{display:inline-block;font-size:.72rem;padding:0 8px;border-radius:10px;background:var(--soft);color:var(--accent-d);margin-inline-start:6px}
+#gRates summary{cursor:pointer;color:var(--mute);margin-top:14px;font-size:.9rem}
+.rgrid{display:grid;grid-template-columns:.7fr 1fr .7fr;gap:6px;align-items:center;margin-top:6px;font-size:.85rem}
+.rgrid input{padding:6px 8px}
+.gnote{color:var(--mute);font-size:.8rem;margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -108,10 +118,46 @@ li.item.done{opacity:.55}
   <h2>انجام‌شده</h2>
   <ul id="past"></ul>
 
+  <h2>دفتر کادوها 🎁</h2>
+  <section class="card" id="gifts">
+    <p class="sub">کادوهایی که گرفته‌اید یا داده‌اید را ثبت کنید تا ارزش‌شان به پول امروز نشان داده شود.</p>
+    <label for="gWho">نام شخص</label>
+    <input id="gWho" placeholder="مثلاً: دایی علی">
+    <label for="gOcc">مناسبت</label>
+    <input id="gOcc" list="gOccList" placeholder="عروسی، تولد، عید، ...">
+    <datalist id="gOccList"><option value="عروسی"><option value="تولد"><option value="عید نوروز"><option value="نوزاد"><option value="خانه‌نو"><option value="سالگرد ازدواج"><option value="عیادت"><option value="قبولی / فارغ‌التحصیلی"><option value="سایر"></datalist>
+    <label for="gKind">نوع</label>
+    <select id="gKind"><option value="in">کادو گرفتم</option><option value="out">کادو دادم</option></select>
+    <label>تاریخ کادو</label>
+    <div class="shamsi-picker-grid">
+      <select id="gY" aria-label="سال"></select>
+      <select id="gM" aria-label="ماه"></select>
+      <select id="gD" aria-label="روز"></select>
+    </div>
+    <label for="gAmt">مبلغ تقریبی (تومان)</label>
+    <input id="gAmt" placeholder="مثلاً: ۳ میلیون  یا  ۳۰۰۰۰۰۰">
+    <label for="gUsd">نرخ دلار همان روز (اختیاری)</label>
+    <input id="gUsd" inputmode="numeric" placeholder="اگر خالی باشد، نرخ تقریبی همان سال استفاده می‌شود">
+    <div class="row"><button class="btn" id="gSave">ثبت کادو</button></div>
+
+    <label for="gFind">جستجو بر اساس نام</label>
+    <input id="gFind" placeholder="بخشی از نام را بنویسید">
+    <div id="gTotals" class="gtot hidden"></div>
+    <ul id="gList"></ul>
+
+    <details id="gRates">
+      <summary>تنظیم نرخ دلار و تورم</summary>
+      <label for="gUsdNow">نرخ دلار امروز (تومان)</label>
+      <input id="gUsdNow" inputmode="numeric">
+      <div class="rgrid" id="gRatesGrid"></div>
+      <p class="gnote">ارقام هر سال تقریبی‌اند (میانگین دلار آزاد و تورم سالانه). هر عددی را می‌توانید اصلاح کنید.</p>
+      <div class="row"><button class="btn alt" id="gReset">بازگشت به مقادیر پیش‌فرض</button></div>
+    </details>
+  </section>
+
   <label class="opt hidden" id="muteRow"><input type="checkbox" id="mutebeep"> بی‌صدا کردن بوق ضبط (آزمایشی)</label>
   <div class="bar">
     <button class="btn alt" id="notif">فعال‌سازی اعلان</button>
-    <button class="btn alt hidden" id="testnotif">تست اعلان</button>
     <button class="btn alt hidden" id="install">نصب اپلیکیشن</button>
   </div>
 </main>
@@ -663,33 +709,9 @@ async function nativeCancel(id){
 }
 
 
-/* ---------- تست و گزارش وضعیت اعلان‌ها ---------- */
-$('#testnotif').onclick = async () => {
-  const p2 = n => String(n).padStart(2, '0');
-  const hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); };
-  const out = ['الان: ' + hm(Date.now())];
-  try {
-    const it = { id: Date.now(), title: 'تست یاد‌یار', ts: Date.now() + 120000, rep: '', done: false, fired: false, lastNag: 0 };
-    out.push(await nativeSchedule(it, true));
-    const pend = await LN.getPending();
-    out.push('\nدر صف انتظار (' + (pend.notifications || []).length + '):');
-    (pend.notifications || []).forEach(n => {
-      const at = n.schedule && n.schedule.at ? hm(n.schedule.at) : '؟';
-      out.push('• ' + (n.body || n.title) + ' ← ' + at);
-    });
-    try {
-      const del = await LN.getDeliveredNotifications();
-      out.push('\nنمایش‌داده‌شده در نوار اعلان: ' + (del.notifications || []).length);
-    } catch(e){}
-  } catch(e){ out.push('خطا: ' + (e.message || e)); }
-  out.push('\nبرنامه را ببندید و ۲ دقیقه صبر کنید.');
-  alert(out.join('\n'));
-};
-
 initShamsiPicker();
 if (NATIVE){
   $('#muteRow').classList.remove('hidden'); 
-  $('#testnotif').classList.remove('hidden');
   $('#mutebeep').checked = muteOn();
   $('#mutebeep').onchange = e => { 
     try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} 
@@ -698,6 +720,145 @@ if (NATIVE){
 }
 beepMute(false);
 render();
+
+/* ---------- دفتر کادوها: ارزش امروز بر اساس تورم و دلار ---------- */
+(function(){ try {
+  const BASE = 1395;
+  const DEF_USD = {1395:3500,1396:3900,1397:9000,1398:12500,1399:24000,1400:25500,1401:37000,1402:50000,1403:62000,1404:100000,1405:200000};
+  const DEF_INF = {1395:9,1396:10,1397:30,1398:41,1399:37,1400:40,1401:46,1402:41,1403:35,1404:50,1405:88};
+  const DEF_NOW = 272000;
+  const GK = 'yadyar.gifts.v1', RK = 'yadyar.rates.v1';
+  const MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e){ return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
+
+  let gifts = load(GK, []); if (!Array.isArray(gifts)) gifts = [];
+  let rates = load(RK, {}); if (!rates || typeof rates !== 'object') rates = {};
+  const normRates = () => {
+    rates.usdNow = Number(rates.usdNow) > 0 ? Number(rates.usdNow) : DEF_NOW;
+    rates.usd = Object.assign({}, DEF_USD, rates.usd || {});
+    rates.inf = Object.assign({}, DEF_INF, rates.inf || {});
+  };
+  normRates();
+
+  const fa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const money = n => fa(Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '٬'));
+  const short = n => {
+    const f = (v, u) => fa((Math.round(v * 10) / 10).toString().replace(/\.0$/, '').replace('.', '٫')) + ' ' + u;
+    if (n >= 1e9) return f(n / 1e9, 'میلیارد');
+    if (n >= 1e6) return f(n / 1e6, 'میلیون');
+    return '';
+  };
+  const both = n => money(n) + ' تومان' + (short(n) ? ' (≈ ' + short(n) + ')' : '');
+
+  function parseAmt(str){
+    let t = normDigits(String(str || '')).replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/تومان|تومن/g, '');
+    const m = t.match(/^(\d+(?:\.\d+)?)(میلیارد|میلیون|هزار)?$/);
+    if (!m) return NaN;
+    const mul = { 'میلیارد': 1e9, 'میلیون': 1e6, 'هزار': 1e3 }[m[2]] || 1;
+    return Math.round(parseFloat(m[1]) * mul);
+  }
+  const parseNum = str => { const n = parseFloat(normDigits(String(str || '')).replace(/[٬,،\s]/g, '')); return isFinite(n) ? n : NaN; };
+
+  const nowJ = () => { const d = new Date(); return g_to_j(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+  const yfrac = (m, d) => ((m <= 6 ? (m - 1) * 31 + d : 186 + (m - 7) * 30 + d) - 1) / 365;
+  const rInf = y => { const v = parseFloat(rates.inf[y]); return isFinite(v) && v >= 0 ? v : (DEF_INF[Math.min(y, 1405)] || 40); };
+  const rUsd = y => { const v = parseFloat(rates.usd[y]); return v > 0 ? v : (DEF_USD[Math.min(y, 1405)] || DEF_USD[1405]); };
+  function idx(y, m, d){
+    let v = 1;
+    for (let k = BASE; k < y; k++) v *= 1 + rInf(k) / 100;
+    return v * Math.pow(1 + rInf(y) / 100, yfrac(m, d));
+  }
+  function calc(g){
+    const n = nowJ();
+    const kInf = idx(n[0], n[1], n[2]) / idx(g.jy, g.jm, g.jd);
+    const usdThen = g.usd > 0 ? g.usd : rUsd(g.jy);
+    const kUsd = rates.usdNow / usdThen;
+    return { kInf, kUsd, inf: g.amount * kInf, usd: g.amount * kUsd, usdThen, usdGiven: g.usd > 0 };
+  }
+
+  // انتخاب تاریخ
+  const gY = $('#gY'), gM = $('#gM'), gD = $('#gD');
+  const nj = nowJ();
+  for (let y = nj[0]; y >= BASE; y--) gY.insertAdjacentHTML('beforeend', `<option value="${y}">${fa(y)}</option>`);
+  MONTHS.forEach((m, i) => gM.insertAdjacentHTML('beforeend', `<option value="${i + 1}">${m}</option>`));
+  function fillDays(){
+    const keep = Number(gD.value) || nj[2], max = Number(gM.value) <= 6 ? 31 : 30;
+    gD.innerHTML = '';
+    for (let d = 1; d <= max; d++) gD.insertAdjacentHTML('beforeend', `<option value="${d}">${fa(d)}</option>`);
+    gD.value = String(Math.min(keep, max));
+  }
+  gM.value = String(nj[1]); fillDays(); gY.value = String(nj[0]); gD.value = String(nj[2]);
+  gM.addEventListener('change', fillDays);
+
+  // لیست
+  function render(){
+    const q = ($('#gFind').value || '').trim();
+    const list = gifts.filter(g => !q || String(g.who).includes(q))
+      .sort((a, b) => (b.jy - a.jy) || (b.jm - a.jm) || (b.jd - a.jd) || (b.id - a.id));
+    const tot = { in: { n: 0, a: 0, i: 0, u: 0 }, out: { n: 0, a: 0, i: 0, u: 0 } };
+    $('#gList').innerHTML = list.map(g => {
+      const c = calc(g), t = tot[g.kind === 'out' ? 'out' : 'in'];
+      t.n++; t.a += g.amount; t.i += c.inf; t.u += c.usd;
+      return `<li class="item gift"><div class="t">
+        <b>${esc(String(g.who))}${g.occ ? ' — ' + esc(String(g.occ)) : ''}<span class="gbadge">${g.kind === 'out' ? 'دادم' : 'گرفتم'}</span></b>
+        <small>${fa(g.jd)} ${MONTHS[g.jm - 1]} ${fa(g.jy)} · ثبت‌شده: ${both(g.amount)}</small>
+        <small>با تورم: ≈ <b>${both(c.inf)}</b> (×${fa(c.kInf.toFixed(2))})</small>
+        <small>با دلار: ≈ <b>${both(c.usd)}</b> (×${fa(c.kUsd.toFixed(2))}${c.usdGiven ? '' : '، نرخ تقریبی آن سال'})</small>
+      </div><button class="x" aria-label="حذف" data-gdel="${g.id}">×</button></li>`;
+    }).join('') || '<li class="empty">هنوز کادویی ثبت نشده.</li>';
+    const box = $('#gTotals');
+    if (!list.length) { box.classList.add('hidden'); return; }
+    const line = (label, t) => t.n ? `<div>${label} (${fa(t.n)} مورد): ثبت‌شده <b>${both(t.a)}</b><br>&nbsp;&nbsp;امروز با تورم ≈ <b>${both(t.i)}</b><br>&nbsp;&nbsp;امروز با دلار ≈ <b>${both(t.u)}</b></div>` : '';
+    box.innerHTML = [line('گرفته‌ام', tot.in), line('داده‌ام', tot.out)].filter(Boolean).join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">');
+    box.classList.remove('hidden');
+  }
+
+  // ثبت و حذف
+  $('#gSave').onclick = () => {
+    const who = $('#gWho').value.trim(), amount = parseAmt($('#gAmt').value);
+    if (!who) return toast('نام شخص را بنویسید.');
+    if (!(amount > 0)) return toast('مبلغ را درست وارد کنید (مثلاً ۳ میلیون یا ۳۰۰۰۰۰۰).');
+    const usd = $('#gUsd').value.trim() ? parseNum($('#gUsd').value) : 0;
+    if ($('#gUsd').value.trim() && !(usd > 0)) return toast('نرخ دلار را درست وارد کنید.');
+    gifts.push({ id: Date.now(), who, occ: $('#gOcc').value.trim(), kind: $('#gKind').value,
+      jy: Number(gY.value), jm: Number(gM.value), jd: Number(gD.value), amount, usd: usd > 0 ? usd : 0 });
+    save(GK, gifts);
+    $('#gWho').value = ''; $('#gOcc').value = ''; $('#gAmt').value = ''; $('#gUsd').value = '';
+    render();
+    toast('کادو ثبت شد.');
+  };
+  $('#gList').addEventListener('click', e => {
+    const b = e.target.closest('[data-gdel]'); if (!b) return;
+    if (!confirm('این مورد حذف شود؟')) return;
+    gifts = gifts.filter(g => String(g.id) !== b.dataset.gdel);
+    save(GK, gifts); render();
+  });
+  $('#gFind').addEventListener('input', render);
+
+  // تنظیم نرخ‌ها
+  function drawRates(){
+    $('#gUsdNow').value = rates.usdNow;
+    let h = '<b>سال</b><b>دلار (تومان)</b><b>تورم ٪</b>';
+    for (let y = BASE; y <= nj[0]; y++) {
+      h += `<span>${fa(y)}</span><input data-ru="${y}" inputmode="numeric" value="${rUsd(y)}"><input data-ri="${y}" inputmode="decimal" value="${rInf(y)}">`;
+    }
+    $('#gRatesGrid').innerHTML = h;
+  }
+  $('#gUsdNow').addEventListener('change', e => {
+    const v = parseNum(e.target.value);
+    if (v > 0) { rates.usdNow = v; save(RK, rates); render(); } else { e.target.value = rates.usdNow; }
+  });
+  $('#gRatesGrid').addEventListener('change', e => {
+    const t = e.target, v = parseNum(t.value);
+    if (t.dataset.ru) { if (v > 0) rates.usd[t.dataset.ru] = v; t.value = rUsd(Number(t.dataset.ru)); }
+    if (t.dataset.ri) { if (v >= 0) rates.inf[t.dataset.ri] = v; t.value = rInf(Number(t.dataset.ri)); }
+    save(RK, rates); render();
+  });
+  $('#gReset').onclick = () => { if (!confirm('نرخ‌ها به مقادیر پیش‌فرض برگردند؟')) return; rates = {}; normRates(); save(RK, rates); drawRates(); render(); };
+
+  drawRates(); render();
+} catch(err){ try { dbg('دفتر کادوها: ' + err.message); } catch(e){} } })();
 </script>
 </body>
 </html>
