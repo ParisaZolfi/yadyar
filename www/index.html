@@ -3,103 +3,208 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFDCCD">
+<meta name="theme-color" content="#FFF6F1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Yad Yar | یادآور صوتی</title>
 <style>
-:root{--ink:#26106B;--bg:#FFEDE4;--card:#FFFFFF;--accent:#E9573F;--accent-d:#C23F29;--soft:#FFD9CA;--mute:#6A5C92;--line:#F6D2C5;
- --r:18px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0)}
+:root{--ink:#26106B;--bg:#FFF6F1;--card:#FFFFFF;--accent:#E9573F;--accent-d:#C23F29;--soft:#FFE7DE;--mute:#6A5C92;--line:#F1DDD3;
+ --r:18px;--tabs:64px;box-sizing:border-box}
 *{box-sizing:inherit}
 html,body{margin:0}
-body{background:#FFEDE4 linear-gradient(180deg,#FFDCCD 0,#FFEDE4 260px,#FFF6F1 100%) no-repeat;min-height:100vh;color:var(--ink);
- font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;line-height:1.7;padding-bottom:calc(24px + env(safe-area-inset-bottom,0))}
-main{max-width:520px;margin:0 auto;padding:16px}
-h1{margin:4px 0 0;text-align:center;line-height:0}
-h1 img{height:128px;max-width:80%;object-fit:contain}
-.sub{color:var(--mute);margin:6px 0 8px;font-size:.92rem;text-align:center}
-.rec{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;gap:10px;margin:14px 0 8px}
-#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;
- width:112px;height:112px;border-radius:50%;border:0;background:linear-gradient(145deg,#F77C63,#E4503A);color:#fff;cursor:pointer;
- display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 10px 24px rgba(233,87,63,.38)}
-#mic svg{width:54px;height:54px;pointer-events:none}
-#mic:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-#mic.on{background:linear-gradient(145deg,#3B2790,#26106B);animation:pulse 1.2s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(233,87,63,.6)}100%{box-shadow:0 0 0 26px rgba(233,87,63,0)}}
-@media (prefers-reduced-motion:reduce){#mic.on{animation:none}}
-#hint{color:var(--mute);font-size:.9rem;text-align:center;min-height:1.6em}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:12px 0;box-shadow:0 4px 14px rgba(38,16,107,.06)}
-label{display:block;font-size:.85rem;color:var(--mute);margin:8px 0 3px}
-input,select{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#FFF8F5;color:var(--ink);font:inherit}
-input:focus,select:focus{border-color:var(--ink)}
-.shamsi-picker-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:4px}
-.shamsi-time-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
-.row{display:flex;gap:8px;margin-top:12px}
-.btn{flex:1;padding:11px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer;background:var(--ink);color:#fff}
-.btn.alt{background:transparent;color:var(--ink);border:1px solid #E6BBAB}
-h2{font-size:1rem;margin:26px 0 6px;color:var(--ink);border-inline-start:4px solid var(--accent);padding-inline-start:8px}
+body{background:var(--bg);min-height:100vh;color:var(--ink);font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;line-height:1.7;
+ padding-top:env(safe-area-inset-top,0);-webkit-tap-highlight-color:transparent}
+body.noscroll{overflow:hidden}
+.hidden{display:none!important}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* سربرگ */
+.top{display:flex;align-items:center;gap:12px;padding:14px 18px 6px;max-width:560px;margin:0 auto}
+.top img{height:46px;width:auto;object-fit:contain}
+.top b{display:block;font-size:1.05rem;line-height:1.3}
+.top span{display:block;color:var(--mute);font-size:.82rem}
+
+main{max-width:560px;margin:0 auto;padding:6px 16px calc(var(--tabs) + 110px + env(safe-area-inset-bottom,0))}
+.page{display:none}
+.page.active{display:block}
+
+/* تب‌های پایین */
+.tabs{position:fixed;inset-inline:0;bottom:0;height:calc(var(--tabs) + env(safe-area-inset-bottom,0));padding-bottom:env(safe-area-inset-bottom,0);
+ background:#fff;border-top:1px solid var(--line);display:flex;z-index:20}
+.tabs button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute);font-size:.74rem;cursor:pointer}
+.tabs button svg{width:24px;height:24px}
+.tabs button.on{color:var(--accent-d);font-weight:700}
+
+/* دکمهٔ شناور */
+#fab{position:fixed;inset-inline-end:20px;bottom:calc(var(--tabs) + 18px + env(safe-area-inset-bottom,0));width:64px;height:64px;border-radius:50%;border:0;
+ background:linear-gradient(145deg,#F77C63,#E4503A);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;
+ box-shadow:0 10px 22px rgba(233,87,63,.4);z-index:21}
+#fab svg{width:30px;height:30px}
+
+/* لیست‌ها */
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px;margin:10px 0 6px}
+.seg button{flex:1;border:0;background:none;padding:8px;border-radius:10px;color:var(--mute);cursor:pointer}
+.seg button.on{background:var(--ink);color:#fff;font-weight:700}
 ul{list-style:none;margin:0;padding:0}
-li.item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
-li.item input[type=checkbox]{accent-color:var(--ink)}
-li.item .t{flex:1}
-li.item .t b{display:block}
-li.item small{color:var(--mute)}
+li.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0;box-shadow:0 3px 10px rgba(38,16,107,.05)}
+li.item input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink);flex:none}
+li.item .t{flex:1;min-width:0}
+li.item .t b{display:block;overflow-wrap:anywhere}
+li.item small{color:var(--mute);display:block}
 li.item.late small{color:var(--accent-d)}
 li.item.done{opacity:.55}
-.x{background:none;border:0;color:var(--mute);font-size:1.3rem;cursor:pointer;padding:4px 8px}
-.empty{color:var(--mute);text-align:center;padding:18px 0}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
-.bar button{flex:1;min-width:130px}
-#toast{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom,0));max-width:488px;margin:auto;background:var(--ink);color:#FFEDE4;
- padding:12px 16px;border-radius:14px;display:none;z-index:9}
-.hidden{display:none}
-.opt{display:flex;gap:8px;align-items:center;margin-top:16px;color:var(--mute);font-size:.85rem}
-.opt input{width:auto;accent-color:var(--ink)}
-#shamsiSummary{background:#FFF2EE;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:6px;font-size:0.9rem;color:var(--accent-d);font-weight:700;text-align:center;}
-#gifts .sub{text-align:start}
-.gtot{background:#FFF2EE;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:.88rem;line-height:1.9}
-.gtot b{color:var(--accent-d)}
 li.item.gift{align-items:flex-start}
-li.item.gift .t small{display:block}
+.x{background:none;border:0;color:var(--mute);font-size:1.4rem;cursor:pointer;padding:2px 8px;line-height:1}
+.empty{color:var(--mute);text-align:center;padding:34px 12px;background:#fff;border:1px dashed var(--line);border-radius:16px;margin:12px 0}
 .gbadge{display:inline-block;font-size:.72rem;padding:0 8px;border-radius:10px;background:var(--soft);color:var(--accent-d);margin-inline-start:6px}
-#gRates summary{cursor:pointer;color:var(--mute);margin-top:14px;font-size:.9rem}
-.rgrid{display:grid;grid-template-columns:.7fr 1fr .7fr;gap:6px;align-items:center;margin-top:6px;font-size:.85rem}
-.rgrid input{padding:6px 8px}
-.gnote{color:var(--mute);font-size:.8rem;margin:8px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:0 4px 14px rgba(38,16,107,.06)}
+.card h3{margin:0 0 6px;font-size:1rem}
+.sumcard{background:linear-gradient(145deg,#3B2790,#26106B);color:#fff;border-radius:var(--r);padding:14px 16px;margin:10px 0;line-height:1.9;font-size:.9rem}
+.sumcard b{color:#FFD9CA}
+.sumcard hr{border:0;border-top:1px solid rgba(255,255,255,.2);margin:8px 0}
+.search{margin:6px 0 4px}
+.note{color:var(--mute);font-size:.8rem;margin:6px 0 0}
+.big{font-size:1.6rem;font-weight:800;color:var(--accent-d)}
+
+/* فرم‌ها */
+label{display:block;font-size:.85rem;color:var(--mute);margin:12px 0 4px}
+input,select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#FFF8F5;color:var(--ink);font:inherit}
+input:focus,select:focus{border-color:var(--ink)}
+.field{width:100%;text-align:start;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#FFF8F5;color:var(--ink);cursor:pointer;min-height:46px}
+.two{display:grid;grid-template-columns:1.5fr 1fr;gap:10px}
+.row{display:flex;gap:8px;margin-top:16px}
+.btn{flex:1;padding:12px;border-radius:12px;border:0;font-weight:700;cursor:pointer;background:var(--ink);color:#fff}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid #E6BBAB}
+.kind{display:flex;gap:8px}
+.kind button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:#FFF8F5;cursor:pointer}
+.kind button.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+#shamsiSummary{background:#FFF2EE;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:10px;font-size:.88rem;color:var(--accent-d);font-weight:700;text-align:center}
+
+/* برگهٔ پایین */
+.sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet .backdrop{position:absolute;inset:0;background:rgba(38,16,107,.45)}
+.sheet .panel{position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0));
+ animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.panel h2{margin:4px 0 0;font-size:1.05rem;text-align:center}
+
+/* ضبط صدا */
+.rec{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;gap:8px;margin:12px 0 4px}
+#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;
+ width:104px;height:104px;border-radius:50%;border:0;background:linear-gradient(145deg,#F77C63,#E4503A);color:#fff;cursor:pointer;
+ display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 10px 24px rgba(233,87,63,.38)}
+#mic svg{width:50px;height:50px;pointer-events:none}
+#mic.on{background:linear-gradient(145deg,#3B2790,#26106B);animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(233,87,63,.6)}100%{box-shadow:0 0 0 26px rgba(233,87,63,0)}}
+@media (prefers-reduced-motion:reduce){#mic.on{animation:none}.sheet .panel{animation:none}}
+#hint{color:var(--mute);font-size:.88rem;text-align:center;min-height:1.6em;padding:0 8px}
+
+/* تقویم */
+.cal-overlay{position:fixed;inset:0;z-index:60;background:rgba(38,16,107,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.cal{width:100%;max-width:340px;background:#fff;border-radius:20px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.cal-head{display:flex;align-items:center;gap:6px}
+.cal-head select{padding:8px 6px;flex:1}
+.cal-nav{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#FFF8F5;font-size:1.3rem;cursor:pointer;flex:none}
+.cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:8px}
+.cal-week span{color:var(--mute);font-size:.8rem}
+.cal-day{aspect-ratio:1;border:0;border-radius:50%;background:none;cursor:pointer;font-size:.92rem}
+.cal-day:disabled{color:#CFC6DD;cursor:default}
+.cal-day.today{border:1px solid var(--accent)}
+.cal-day.sel{background:var(--ink);color:#fff;font-weight:700}
+.cal-foot{display:flex;justify-content:space-between;margin-top:10px}
+.cal-foot button{background:none;border:0;color:var(--accent-d);font-weight:700;cursor:pointer;padding:6px 10px}
+
+#toast{position:fixed;inset-inline:16px;bottom:calc(var(--tabs) + 14px + env(safe-area-inset-bottom,0));max-width:528px;margin:auto;background:var(--ink);color:#FFEDE4;
+ padding:12px 16px;border-radius:14px;display:none;z-index:80}
 </style>
 </head>
 <body>
-<main>
-  <h1><img src="icons/logo.png" alt="Yad Yar"></h1>
-  <p class="sub">یادآورت رو بگو، خودش ساعتش رو می‌فهمه. · نسخه ۱۵</p>
+<header class="top">
+  <img src="icons/logo.png" alt="Yad Yar">
+  <div><b>یادیار</b><span>یادآورت رو بگو، خودش ساعتش رو می‌فهمه</span></div>
+</header>
 
-  <section class="rec">
-    <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
-    <div id="hint" aria-live="polite">دکمه میکروفون را نگه دارید و صحبت کنید</div>
+<main>
+  <!-- صفحهٔ یادآورها -->
+  <section class="page active" id="pg-rem">
+    <div class="seg" id="remSeg">
+      <button type="button" class="on" data-seg="up">پیش‌رو</button>
+      <button type="button" data-seg="done">انجام‌شده</button>
+    </div>
+    <ul id="upcoming"></ul>
+    <ul id="past" class="hidden"></ul>
   </section>
 
-  <section class="card" id="form">
+  <!-- صفحهٔ کادوها -->
+  <section class="page" id="pg-gift">
+    <div id="gTotals" class="sumcard hidden"></div>
+    <input id="gFind" class="search" placeholder="جستجوی نام…" aria-label="جستجوی نام">
+    <ul id="gList"></ul>
+  </section>
+
+  <!-- صفحهٔ تنظیمات -->
+  <section class="page" id="pg-set">
+    <div class="card">
+      <h3>نرخ دلار</h3>
+      <div class="big" id="usdNow"></div>
+      <p class="note" id="usdSrc"></p>
+      <label for="usdOverride">اصلاح دستی نرخ امروز (اختیاری)</label>
+      <input id="usdOverride" inputmode="numeric" placeholder="خالی = نرخ خودکار">
+      <p class="note">ارزش کادوها بر اساس نرخ دلار همان تاریخ محاسبه می‌شود. نرخ‌های قدیمی تقریبی‌اند.</p>
+    </div>
+    <div class="card">
+      <h3>دربارهٔ یادیار</h3>
+      <p class="note" style="margin:0">نسخهٔ ۱٫۰ · یادآور صوتی فارسی، اعلان تکراری تا انجام کار، و دفتر کادوها.</p>
+      <div class="row"><button class="btn alt hidden" id="install">نصب اپلیکیشن</button></div>
+    </div>
+  </section>
+</main>
+
+<button id="fab" aria-label="یادآور جدید با صدا"></button>
+
+<nav class="tabs" aria-label="بخش‌ها">
+  <button type="button" class="on" data-tab="rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg>یادآورها</button>
+  <button type="button" data-tab="gift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-3 0-5-1-5-3s3-3 5 0c2-3 5-2 5 0s-2 3-5 3"/></svg>کادوها</button>
+  <button type="button" data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>تنظیمات</button>
+</nav>
+<div id="toast" role="status"></div>
+
+<!-- برگهٔ یادآور جدید (ضبط صدا + زمان) -->
+<div class="sheet hidden" id="shRem" role="dialog" aria-modal="true" aria-label="یادآور جدید">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <h2>یادآور جدید</h2>
+    <div class="rec">
+      <button id="mic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
+      <div id="hint" aria-live="polite">دکمه میکروفون را نگه دارید و صحبت کنید</div>
+    </div>
+
     <label for="title">متن یادآور</label>
     <input id="title" placeholder="مثلاً: زنگ زدن به مادر">
-    
-    <label>زمان یادآوری (تاریخ و ساعت شمسی)</label>
-    <div class="shamsi-picker-grid">
-      <select id="sYear" aria-label="سال"></select>
-      <select id="sMonth" aria-label="ماه">
+
+    <div class="two">
+      <div><label for="dateBtn">تاریخ</label><button type="button" class="field" id="dateBtn"></button></div>
+      <div><label for="tPick">ساعت</label><input id="tPick" type="time"></div>
+    </div>
+    <div id="shamsiSummary"></div>
+    <input id="when" type="hidden">
+    <!-- مقادیر زمان؛ منطق قبلی برنامه با همین‌ها کار می‌کند و دیده نمی‌شوند -->
+    <div class="hidden" aria-hidden="true">
+      <select id="sYear"></select>
+      <select id="sMonth">
         <option value="1">فروردین</option><option value="2">اردیبهشت</option><option value="3">خرداد</option>
         <option value="4">تیر</option><option value="5">مرداد</option><option value="6">شهریور</option>
         <option value="7">مهر</option><option value="8">آبان</option><option value="9">آذر</option>
         <option value="10">دی</option><option value="11">بهمن</option><option value="12">اسفند</option>
       </select>
-      <select id="sDay" aria-label="روز"></select>
+      <select id="sDay"></select>
+      <select id="sHour"></select>
+      <select id="sMinute"></select>
     </div>
-    <div class="shamsi-time-grid">
-      <select id="sHour" aria-label="ساعت"></select>
-      <select id="sMinute" aria-label="دقیقه"></select>
-    </div>
-    <div id="shamsiSummary"></div>
-    <input id="when" type="hidden">
 
     <label for="rep">تکرار</label>
     <select id="rep">
@@ -109,756 +214,35 @@ li.item.gift .t small{display:block}
     </select>
     <div class="row">
       <button class="btn" id="save">ذخیره یادآور</button>
-      <button class="btn alt" id="clear">پاک کردن فرم</button>
+      <button class="btn alt" id="clear">پاک کردن</button>
     </div>
-  </section>
+  </div>
+</div>
 
-  <h2>یادآورهای پیش‌رو</h2>
-  <ul id="upcoming"></ul>
-  <h2>انجام‌شده</h2>
-  <ul id="past"></ul>
-
-  <h2>دفتر کادوها 🎁</h2>
-  <section class="card" id="gifts">
-    <p class="sub">کادوهایی که گرفته‌اید یا داده‌اید را ثبت کنید تا ارزش‌شان به پول امروز نشان داده شود.</p>
+<!-- برگهٔ کادوی جدید -->
+<div class="sheet hidden" id="shGift" role="dialog" aria-modal="true" aria-label="کادوی جدید">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <h2>ثبت کادو</h2>
+    <label>نوع</label>
+    <div class="kind" id="gKind"><button type="button" class="on" data-kind="in">کادو گرفتم</button><button type="button" data-kind="out">کادو دادم</button></div>
     <label for="gWho">نام شخص</label>
     <input id="gWho" placeholder="مثلاً: دایی علی">
     <label for="gOcc">مناسبت</label>
     <input id="gOcc" list="gOccList" placeholder="عروسی، تولد، عید، ...">
     <datalist id="gOccList"><option value="عروسی"><option value="تولد"><option value="عید نوروز"><option value="نوزاد"><option value="خانه‌نو"><option value="سالگرد ازدواج"><option value="عیادت"><option value="قبولی / فارغ‌التحصیلی"><option value="سایر"></datalist>
-    <label for="gKind">نوع</label>
-    <select id="gKind"><option value="in">کادو گرفتم</option><option value="out">کادو دادم</option></select>
-    <label>تاریخ کادو</label>
-    <div class="shamsi-picker-grid">
-      <select id="gY" aria-label="سال"></select>
-      <select id="gM" aria-label="ماه"></select>
-      <select id="gD" aria-label="روز"></select>
-    </div>
+    <label for="gDateBtn">تاریخ کادو</label>
+    <button type="button" class="field" id="gDateBtn"></button>
     <label for="gAmt">مبلغ تقریبی (تومان)</label>
     <input id="gAmt" placeholder="مثلاً: ۳ میلیون  یا  ۳۰۰۰۰۰۰">
-    <label for="gUsd">نرخ دلار همان روز (اختیاری)</label>
-    <input id="gUsd" inputmode="numeric" placeholder="اگر خالی باشد، نرخ تقریبی همان سال استفاده می‌شود">
-    <div class="row"><button class="btn" id="gSave">ثبت کادو</button></div>
-
-    <label for="gFind">جستجو بر اساس نام</label>
-    <input id="gFind" placeholder="بخشی از نام را بنویسید">
-    <div id="gTotals" class="gtot hidden"></div>
-    <ul id="gList"></ul>
-
-    <details id="gRates">
-      <summary>تنظیم نرخ دلار و تورم</summary>
-      <label for="gUsdNow">نرخ دلار امروز (تومان)</label>
-      <input id="gUsdNow" inputmode="numeric">
-      <div class="rgrid" id="gRatesGrid"></div>
-      <p class="gnote">ارقام هر سال تقریبی‌اند (میانگین دلار آزاد و تورم سالانه). هر عددی را می‌توانید اصلاح کنید.</p>
-      <div class="row"><button class="btn alt" id="gReset">بازگشت به مقادیر پیش‌فرض</button></div>
-    </details>
-  </section>
-
-  <label class="opt hidden" id="muteRow"><input type="checkbox" id="mutebeep"> بی‌صدا کردن بوق ضبط (آزمایشی)</label>
-  <div class="bar">
-    <button class="btn alt" id="notif">فعال‌سازی اعلان</button>
-    <button class="btn alt hidden" id="install">نصب اپلیکیشن</button>
+    <div class="row">
+      <button class="btn" id="gSave">ثبت کادو</button>
+      <button class="btn alt" data-close>انصراف</button>
+    </div>
   </div>
-</main>
-<div id="toast" role="status"></div>
+</div>
 
-<script>
-const $ = s => document.querySelector(s);
-const dbg = m => { const h = document.querySelector('#hint'); if (h) h.textContent = 'خطا: ' + m; };
-window.addEventListener('error', e => dbg(e.message));
-window.addEventListener('unhandledrejection', e => dbg((e.reason && e.reason.message) || e.reason));
-const CAP = window.Capacitor, NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform()), P = NATIVE ? CAP.Plugins : {};
-let BM = null;
-let LN = null;
-try { if (NATIVE) LN = (P && P['Local'+'Notifications']) || CAP.registerPlugin('LocalNotifications'); } catch(e){ LN = null; }
-const muteOn = () => { try { return localStorage.getItem('nudgemate.mute') === '1'; } catch(e){ return false; } };
-const beepMute = on => { try {
-  if (!NATIVE || !muteOn()) return;
-  if (!BM) BM = CAP.registerPlugin('BeepMute');
-  BM[on ? 'mute' : 'unmute']().catch(() => {});
-} catch(e){} };
-const nid = id => Math.floor(Number(id) % 2147483647);
-const NAG_MS = 300000, NAG_COUNT = 24; // هر ۵ دقیقه، تا ۲ ساعت
-const nagId = (id, k) => (nid(id) + k) % 2147483647;
-const KEY = 'nudgemate.v1';
-let items = [];
-try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { items = []; }
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
-
-/* ---------- تبدیل تاریخ میلادی و شمسی ---------- */
-function g_to_j(gy, gm, gd) {
-  let g_days_in_month = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  let j_days_in_month = [31, 31, 31, 31, 31, 31, 30, 30, 30, 30, 30, 29];
-  let gy2 = gm > 2 ? gy + 1 : gy;
-  let days = 355666 + (365 * gy) + Math.floor((gy2 + 3) / 4) - Math.floor((gy2 + 99) / 100) + Math.floor((gy2 + 399) / 400) + gd;
-  for (let i = 0; i < gm - 1; ++i) days += g_days_in_month[i];
-  let jy = -1595 + (33 * Math.floor(days / 12053));
-  days %= 12053;
-  jy += 4 * Math.floor(days / 1461);
-  days %= 1461;
-  if (days > 365) {
-    jy += Math.floor((days - 1) / 365);
-    days = (days - 1) % 365;
-  }
-  let jm = 0;
-  for (let i = 0; i < 11 && days >= j_days_in_month[i]; ++i) {
-    days -= j_days_in_month[i];
-    jm = i + 1;
-  }
-  let jd = days + 1;
-  return [jy, jm + 1, jd];
-}
-
-function j_to_g(jy, jm, jd) {
-  // وارونِ g_to_j (که درست است): تخمین اولیه و سپس اصلاح روزبه‌روز
-  const key = (y, m, d) => y * 400 + m * 32 + d;
-  const target = key(jy, jm, jd);
-  const doy = jm <= 6 ? (jm - 1) * 31 + jd : 186 + (jm - 7) * 30 + jd;
-  const d = new Date(jy + 621, 2, 21, 12, 0, 0);
-  d.setDate(d.getDate() + doy - 1);
-  for (let i = 0; i < 10; i++) {
-    const [y, m, dd] = g_to_j(d.getFullYear(), d.getMonth() + 1, d.getDate());
-    const cur = key(y, m, dd);
-    if (cur === target) break;
-    d.setDate(d.getDate() + (cur < target ? 1 : -1));
-  }
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
-}
-
-function initShamsiPicker() {
-  const now = new Date();
-  const [jy, jm, jd] = g_to_j(now.getFullYear(), now.getMonth() + 1, now.getDate());
-
-  const yEl = $('#sYear'), mEl = $('#sMonth'), dEl = $('#sDay'), hEl = $('#sHour'), minEl = $('#sMinute');
-  
-  yEl.innerHTML = '';
-  for(let y = jy; y <= jy + 5; y++) {
-    yEl.innerHTML += `<option value="${y}">${y}</option>`;
-  }
-  yEl.value = jy;
-  mEl.value = jm;
-
-  updateDaysCount(jy, jm, jd);
-
-  hEl.innerHTML = '';
-  for(let h = 0; h < 24; h++) {
-    const sh = String(h).padStart(2, '0');
-    hEl.innerHTML += `<option value="${h}">${sh}</option>`;
-  }
-  hEl.value = now.getHours();
-
-  minEl.innerHTML = '';
-  for(let m = 0; m < 60; m++) {
-    const sm = String(m).padStart(2, '0');
-    minEl.innerHTML += `<option value="${m}">${sm}</option>`;
-  }
-  minEl.value = now.getMinutes();
-
-  syncPickerToHidden();
-}
-
-function updateDaysCount(jy, jm, targetDay) {
-  const dEl = $('#sDay');
-  let maxDays = 31;
-  if (jm > 6 && jm < 12) maxDays = 30;
-  else if (jm === 12) {
-    maxDays = ((jy % 33 === 1 || jy % 33 === 5 || jy % 33 === 9 || jy % 33 === 13 || jy % 33 === 17 || jy % 33 === 22 || jy % 33 === 26 || jy % 33 === 30)) ? 30 : 29;
-  }
-  dEl.innerHTML = '';
-  for(let d = 1; d <= maxDays; d++) {
-    dEl.innerHTML += `<option value="${d}">${d}</option>`;
-  }
-  dEl.value = Math.min(targetDay, maxDays);
-}
-
-function syncPickerToHidden() {
-  const jy = parseInt($('#sYear').value);
-  const jm = parseInt($('#sMonth').value);
-  const jd = parseInt($('#sDay').value);
-  const h = parseInt($('#sHour').value);
-  const min = parseInt($('#sMinute').value);
-
-  const [gy, gm, gd] = j_to_g(jy, jm, jd);
-  const dateObj = new Date(gy, gm - 1, gd, h, min, 0);
-  
-  const p = n => String(n).padStart(2,'0');
-  $('#when').value = `${dateObj.getFullYear()}-${p(dateObj.getMonth()+1)}-${p(dateObj.getDate())}T${p(dateObj.getHours())}:${p(dateObj.getMinutes())}`;
-  
-  const weekDays = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
-  const wDayName = weekDays[dateObj.getDay()];
-  const monthNames = ['', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
-  
-  $('#shamsiSummary').textContent = `${wDayName}، ${jd} ${monthNames[jm]} ${jy} - ساعت ${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
-}
-
-$('#sYear').onchange = () => { updateDaysCount(parseInt($('#sYear').value), parseInt($('#sMonth').value), parseInt($('#sDay').value)); syncPickerToHidden(); };
-$('#sMonth').onchange = () => { updateDaysCount(parseInt($('#sYear').value), parseInt($('#sMonth').value), parseInt($('#sDay').value)); syncPickerToHidden(); };
-$('#sDay').onchange = syncPickerToHidden;
-$('#sHour').onchange = syncPickerToHidden;
-$('#sMinute').onchange = syncPickerToHidden;
-
-function setPickerFromDate(d) {
-  d = new Date(Math.round(d.getTime() / 60000) * 60000); // گرد کردن به نزدیک‌ترین دقیقه
-  const [jy, jm, jd] = g_to_j(d.getFullYear(), d.getMonth() + 1, d.getDate());
-  $('#sYear').value = jy;
-  $('#sMonth').value = jm;
-  updateDaysCount(jy, jm, jd);
-  $('#sDay').value = jd;
-  $('#sHour').value = d.getHours();
-  $('#sMinute').value = d.getMinutes();
-  syncPickerToHidden();
-}
-
-/* ---------- ابزارهای نمایشی شمسی ---------- */
-const faDigits = '۰۱۲۳۴۵۶۷۸۹', arDigits = '٠١٢٣٤٥٦٧٨٩';
-const normDigits = s => s.replace(/[۰-۹]/g, d => faDigits.indexOf(d)).replace(/[٠-٩]/g, d => arDigits.indexOf(d));
-const fmt = ts => {
-  const d = new Date(ts);
-  const [jy, jm, jd] = g_to_j(d.getFullYear(), d.getMonth() + 1, d.getDate());
-  const monthNames = ['', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
-  const weekDays = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
-  const p = n => String(n).padStart(2,'0');
-  return `${weekDays[d.getDay()]}، ${jd} ${monthNames[jm]} ${jy} - ساعت ${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display='none',6000); }
-
-/* ---------- تبدیل جامع کلمات عددی فارسی به عدد رقمی (پوشش کامل تمام اعداد صوتی) ---------- */
-const WORD_NUMS = {
-  'یک': 1, 'یه': 1, 'دو': 2, 'سه': 3, 'چهار': 4, 'پنج': 5, 
-  'شش': 6, 'هفت': 7, 'هشت': 8, 'نه': 9, 'ده': 10, 
-  'یازده': 11, 'دوازده': 12, 'سیزده': 13, 'چهارده': 14, 'پانزده': 15,
-  'شانزده': 16, 'هفده': 17, 'هجده': 18, 'نوزده': 19,
-  'بیست': 20, 'سی': 30, 'چهل': 40, 'پنجاه': 50, 'شصت': 60
-};
-
-function normText(raw){
-  let t = normDigits(raw).replace(/\u200c/g, ' ');
-  const UNITS = '(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)';
-  const words = Object.keys(WORD_NUMS).sort((a, b) => b.length - a.length);
-  // اعداد مرکب مثل «بیست و پنج»
-  t = t.replace(/(بیست|سی|چهل|پنجاه|شصت)\s*و\s*(یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه)(?![\u0600-\u06FF])/g,
-    (_, a, b) => String(WORD_NUMS[a] + WORD_NUMS[b]));
-  for (const word of words) {
-    const regex = new RegExp('(?<![\\u0600-\\u06FF])' + word + '\\s*' + UNITS, 'g');
-    t = t.replace(regex, WORD_NUMS[word] + ' $1');
-  }
-  t = t.replace(/(\d+)\s*و\s*(\d+)\s*(?=دقیقه|دیقه)/g, (_, a, b) => String(+a + +b)); // «بیست و 5 دقیقه»
-  return t.replace(/\s+/g, ' ');
-}
-
-/* ---------- تشخیص پیشرفته زمان و بازه‌های فارسی ---------- */
-const DAYS_MAP = {'شنبه':6, 'یکشنبه':0, 'دوشنبه':1, 'سه‌شنبه':2, 'سه شنبه':2, 'چهارشنبه':3, 'پنجشنبه':4, 'جمعه':5};
-
-function parseWhen(raw){
-  const text = normText(raw), now = new Date(), d = new Date(now);
-  const AFTER = '(?:دیگه|دیگر|بعد)?';
-  let m;
-
-  if (new RegExp('ربع\\s*(?:ساعت\\s*)?' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+15); return {date:d, ok:true}; }
-  if (new RegExp('نیم\\s*ساعت\\s*' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+30); return {date:d, ok:true}; }
-  
-  m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*نیم\\s*' + AFTER));
-  if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + 30); return {date:d, ok:true}; }
-  
-  m = text.match(new RegExp('(\\d+)\\s*ساعت\\s*و\\s*(\\d+)\\s*(?:دقیقه|دیقه)\\s*' + AFTER));
-  if (m){ d.setMinutes(d.getMinutes() + (+m[1])*60 + (+m[2])); return {date:d, ok:true}; }
-
-  // جستجوی امن برای هر عدد (رقمی یا تبدیل شده) به همراه واحد دقیقه، ساعت و غیره
-  m = text.match(new RegExp('(\\d+)\\s*(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)\\s*' + AFTER));
-  if (m){
-    const n = +m[1];
-    const u = m[2];
-    if (u === 'دیقه' || u === 'دقیقه') d.setMinutes(d.getMinutes() + n);
-    else if (u === 'ساعت') d.setHours(d.getHours() + n);
-    else if (u === 'روز') d.setDate(d.getDate() + n);
-    else if (u === 'هفته') d.setDate(d.getDate() + (n * 7));
-    else if (u === 'ماه') d.setMonth(d.getMonth() + n);
-    else if (u === 'سال') d.setFullYear(d.getFullYear() + n);
-    return {date:d, ok:true};
-  }
-
-  if (/هفته\s*(?:بعد|آینده)/.test(text) && !Object.keys(DAYS_MAP).some(k => text.includes(k))){ d.setDate(d.getDate()+7); return parseTimeOnly(text, d); }
-  if (/ماه\s*(?:بعد|آینده)/.test(text)){ d.setMonth(d.getMonth()+1); return parseTimeOnly(text, d); }
-  if (/سال\s*(?:بعد|آینده)/.test(text)){ d.setFullYear(d.getFullYear()+1); return parseTimeOnly(text, d); }
-
-  let weeksAhead = 0;
-  if (/دو\s*هفته/.test(text)) weeksAhead = 2;
-  else if (/سه\s*هفته/.test(text)) weeksAhead = 3;
-  else if (/هفته\s*(?:بعد|آینده)/.test(text)) weeksAhead = 1;
-
-  let targetDayOfWeek = null;
-  for (let key in DAYS_MAP) {
-    if (text.includes(key)) {
-      targetDayOfWeek = DAYS_MAP[key];
-      break;
-    }
-  }
-
-  let dayShift = null;
-  if (/پس\s*فردا/.test(text)) dayShift = 2;
-  else if (/فردا/.test(text)) dayShift = 1;
-  else if (/امروز/.test(text)) dayShift = 0;
-  else if (targetDayOfWeek !== null) {
-    const currentDay = now.getDay();
-    let diff = (targetDayOfWeek - currentDay + 7) % 7;
-    if (diff === 0) diff = 7; 
-    
-    if (weeksAhead > 0) {
-      diff += (weeksAhead - 1) * 7;
-    }
-    dayShift = diff;
-  }
-
-  if (dayShift !== null){
-    d.setDate(d.getDate() + dayShift);
-    return parseTimeOnly(text, d, true);
-  }
-
-  const x = new Date(now.getTime() + 3600e3); 
-  x.setSeconds(0,0); 
-  return {date:x, ok:false};
-}
-
-function parseTimeOnly(text, d, foundDate = false){
-  const m = text.match(/ساعت\s*(\d{1,2})(?:\s*[:٫]\s*(\d{2}))?(?:\s*و\s*(\d{1,2})\s*(?:دقیقه|دیقه)|\s*و\s*(نیم)|\s*و\s*(ربع))?/);
-  if (m){
-    let h=+m[1], min = m[2]?+m[2]: m[3]?+m[3]: m[4]?30: m[5]?15:0;
-    const pm = /(عصر|شب|بعد\s*از\s*ظهر|بعدازظهر)/.test(text), noon = /ظهر/.test(text) && !pm, am = /صبح/.test(text);
-    if (pm && h<12) h+=12; else if (noon && h<7) h+=12; else if (am && h===12) h=0;
-    d.setHours(h, min, 0, 0);
-  } else if (foundDate) {
-    d.setHours(9,0,0,0);
-  }
-  return {date:d, ok:true};
-}
-
-/* ---------- بخش ضبط صدا (دست‌نخورده و کاملاً سالم) ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, listening = false, wantOn = false, acc = '', cur = '';
-const micEl = $('#mic');
-const showText = () => { $('#hint').textContent = '«' + (acc + ' ' + cur).trim() + '»'; };
-function uiOn(){ listening = true; micEl.classList.add('on'); micEl.setAttribute('aria-label','در حال گوش دادن… رها کنید'); if (!acc && !cur) $('#hint').textContent = 'در حال گوش دادن… صحبت کنید و دکمه را رها کنید'; }
-function uiOff(){ listening = false; micEl.classList.remove('on'); micEl.setAttribute('aria-label','ضبط صدا با نگه داشتن دکمه'); }
-function finish(){ beepMute(false); wantOn = false; uiOff(); const t = (acc + ' ' + cur).trim(); acc = ''; cur = ''; if (t) fillFrom(t); }
-
-function micStart(){
-  if (wantOn) return;
-  acc = ''; cur = ''; wantOn = true;
-  if (NATIVE){ beepMute(true); return nativeStart(); }
-  if (!SR){ wantOn = false; $('#hint').textContent = 'مرورگر شما تبدیل صدا به متن را پشتیبانی نمی‌کند.'; $('#title').focus(); return; }
-  webStart();
-}
-function micStop(){
-  if (!wantOn) return;
-  wantOn = false;
-  try { NATIVE ? P.SpeechRecognition.stop() : rec && rec.stop(); } catch(e){}
-  finish();
-}
-
-async function nativeStart(){
-  const S = P.SpeechRecognition, opts = {language:'fa-IR', partialResults:true, popup:false, maxResults:1};
-  try {
-    const perm = await S.requestPermissions();
-    if (perm.speechRecognition !== 'granted'){ beepMute(false); wantOn = false; $('#hint').textContent = 'دسترسی میکروفون داده نشده.'; return; }
-    await S.removeAllListeners();
-    S.addListener('partialResults', d => { cur = (d.matches || [])[0] || cur; showText(); });
-    S.addListener('listeningState', d => { if (d.status === 'started'){ uiOn(); if (acc) showText(); } if (d.status === 'stopped'){ if (!wantOn) finish(); } });
-    uiOn();
-    await S.start(opts);
-  } catch(e){ beepMute(false); wantOn = false; uiOff(); $('#hint').textContent = 'ضبط انجام نشد.'; }
-}
-
-function webStart(){
-  rec = new SR(); rec.lang = 'fa-IR'; rec.interimResults = true; rec.continuous = true;
-  rec.onstart = () => { uiOn(); if (acc) showText(); };
-  rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript + ' '; cur = t.trim(); showText(); };
-  rec.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; wantOn = false; $('#hint').textContent = 'ضبط انجام نشد. دوباره امتحان کنید.'; };
-  rec.onend = () => { finish(); };
-  rec.start();
-}
-
-let isPressing = false;
-micEl.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  try { micEl.setPointerCapture(e.pointerId); } catch(x){}
-  if (!isPressing) { isPressing = true; micStart(); }
-});
-const release = e => {
-  if (isPressing) { isPressing = false; micStop(); }
-};
-micEl.addEventListener('pointerup', release);
-micEl.addEventListener('pointercancel', release);
-micEl.addEventListener('contextmenu', e => e.preventDefault());
-micEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); } });
-
-function fillFrom(text){
-  const r = parseWhen(text);
-  let title = normText(text)
-    .replace(/(?:\d+\s*(?:ساعت|روز|هفته|ماه|سال)\s*(?:و\s*(?:نیم|\d+\s*(?:دقیقه|دیقه))\s*)?|\d+\s*(?:دقیقه|دیقه|روز)\s*|(?:یک\s+)?(?:نیم|ربع)\s*(?:ساعت\s*)?)(?:دیگه|دیگر|بعد)?/g, ' ')
-    .replace(/(دو\s*هفته\s*بعد|سه\s*هفته\s*بعد|هفته\s*بعد|شنبه|یکشنبه|دوشنبه|سه‌شنبه|سه شنبه|چهارشنبه|پنجشنبه|جمعه|پس\s*فردا|فردا|امروز|ماه\s*بعد|سال\s*بعد)/g, ' ')
-    .replace(/ساعت\s*\d{1,2}(?:\s*[:٫]\s*\d{2})?(?:\s*و\s*(?:نیم|ربع|\d{1,2}\s*(?:دقیقه|دیقه)))?/g, ' ')
-    .replace(/(صبح|ظهر|عصر|شب|بعد\s*از\s*ظهر)/g, ' ')
-    .replace(/(?:^|\s)(?:یادم\s*بنداز(?:\s*که)?|یادم\s*باشه(?:\s*که)?|یادآوری\s*کن|یادآور)(?=\s|$)/g, ' ')
-    .replace(/\s+/g, ' ').trim();
-  if (!title) title = text.trim();
-  $('#title').value = title;
-  setPickerFromDate(r.date);
-  $('#hint').textContent = r.ok ? 'زمان تشخیص داده شد. اگر درست است ذخیره کنید.' : 'زمان را متوجه نشدم. لطفاً زمان را خودتان انتخاب کنید.';
-}
-
-/* ---------- ذخیره و مدیریت پیشرفته اعلان‌ها ---------- */
-$('#save').onclick = async () => {
-  const title = $('#title').value.trim(), when = $('#when').value;
-  if (!title) return toast('متن یادآور را بنویسید یا بگویید.');
-  if (!when) return toast('زمان یادآوری را انتخاب کنید.');
-  if (new Date(when).getTime() < Date.now() - 30000) return toast('این زمان گذشته است. یک زمان آینده انتخاب کنید.');
-  
-  const it = {
-    id: Date.now(), 
-    title, 
-    ts: new Date(when).getTime(), 
-    rep: $('#rep').value, 
-    done: false, 
-    fired: false,
-    lastNag: 0
-  };
-  items.push(it); 
-  persist(); 
-  resetForm(); 
-  render(); 
-  toast('در حال ثبت یادآور...');
-  const res = await nativeSchedule(it);
-  toast(res || 'یادآور با موفقیت ذخیره شد.');
-};
-
-$('#clear').onclick = resetForm;
-function resetForm(){ 
-  $('#title').value=''; 
-  initShamsiPicker(); // بازنشانی زنده زمان فرم به ساعت و تاریخ جاری
-  $('#rep').value=''; 
-  $('#hint').textContent='دکمه میکروفون را نگه دارید و صحبت کنید'; 
-}
-
-function render(){
-  const up = items.filter(i=>!i.done).sort((a,b)=>a.ts-b.ts);
-  const row = i => `<li class="item ${i.done?'done':''} ${!i.done&&i.ts<Date.now()?'late':''}">
-    <input type="checkbox" style="width:22px" aria-label="انجام شد" ${i.done?'checked':''} data-done="${i.id}">
-    <div class="t"><b>${esc(i.title)}</b><small>${fmt(i.ts)}${i.rep?' · تکرار':''}${!i.done&&i.ts<Date.now()?' · گذشته':''}</small></div>
-    <button class="x" aria-label="حذف" data-del="${i.id}">×</button></li>`;
-  $('#upcoming').innerHTML = up.map(row).join('') || '<li class="empty">یادآوری ثبت نشده. دکمهٔ میکروفون را نگه دارید.</li>';
-  $('#past').innerHTML = items.filter(i=>i.done).sort((a,b)=>b.ts-a.ts).slice(0,15).map(row).join('') || '<li class="empty">هنوز چیزی انجام نشده.</li>';
-}
-const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
-document.addEventListener('click', e => {
-  const del = e.target.dataset.del, done = e.target.dataset.done;
-  if (del){ nativeCancel(del); items = items.filter(i=>i.id!=del); persist(); render(); }
-  if (done){ 
-    const it = items.find(i=>i.id==done); 
-    if(it){ 
-      it.done = e.target.checked; 
-      if (it.done) nativeCancel(it.id); 
-      persist(); 
-      render(); 
-    } 
-  }
-});
-
-/* ---------- اعلان و Nagging (تکرار هر ۵ دقیقه تا زمان تیک خوردن) ---------- */
-$('#notif').onclick = async () => {
-  if (NATIVE){ 
-    try {
-      const r = await LN.requestPermissions(); 
-      return toast(r.display === 'granted' ? 'اعلان با موفقیت فعال شد.' : 'دسترسی اعلان داده نشد. از تنظیمات گوشی فعالش کنید.'); 
-    } catch(e){ return toast('خطای اعلان: ' + (e.message || e)); }
-  }
-  if (!('Notification' in window)) return toast('این مرورگر اعلان را پشتیبانی نمی‌کند.');
-  const p = await Notification.requestPermission();
-  toast(p === 'granted' ? 'اعلان با موفقیت فعال شد.' : 'دسترسی اعلان داده نشد.');
-};
-
-function beep(){ 
-  try { 
-    const c = new (window.AudioContext || window.webkitAudioContext)();
-    const o = c.createOscillator();
-    const g = c.createGain(); 
-    o.connect(g); 
-    g.connect(c.destination); 
-    o.frequency.value = 880; 
-    g.gain.value = 0.3; 
-    o.start(); 
-    setTimeout(()=>{ o.stop(); c.close(); }, 600);
-  } catch(e){} 
-}
-
-async function fire(it){
-  beep(); 
-  toast('⏰ ' + it.title);
-  
-  if (!NATIVE && 'Notification' in window && Notification.permission === 'granted'){
-    try { 
-      const reg = await navigator.serviceWorker.getRegistration(); 
-      if(reg) {
-        reg.showNotification('یادآور یاد‌یار', {
-          body: it.title, 
-          icon: 'icons/icon-192.png', 
-          tag: String(it.id),
-          requireInteraction: true
-        });
-      } else {
-        new Notification('یادآور یاد‌یار', { body: it.title, requireInteraction: true });
-      } 
-    } catch(e){}
-  } else if (NATIVE && it.fired && Date.now() > it.ts + (NAG_COUNT + 1) * NAG_MS) { // تکرار یادآوری؛ اولین اعلان را خود زمان‌بندی بومی می‌دهد
-    try {
-      await LN.schedule({
-        notifications: [{
-          id: nid(it.id) + Math.floor(Math.random()*1000), 
-          title: 'یادآور یاد‌یار', 
-          body: it.title,
-          schedule: { at: new Date(Date.now() + 1000) }
-        }]
-      });
-    } catch(e){ toast('خطای اعلان: ' + (e.message || e)); }
-  }
-}
-
-setInterval(() => {
-  const now = Date.now();
-  let updated = false;
-
-  items.forEach(i => {
-    if (!i.done && i.ts <= now) {
-      if (!i.fired || (now - (i.lastNag || i.ts) >= 300000)) {
-        fire(i);
-        i.fired = true;
-        i.lastNag = now;
-        updated = true;
-      }
-    }
-  });
-
-  if (updated) {
-    persist();
-    render();
-  }
-}, 10000);
-
-async function ensureChannel(){
-  await LN.createChannel({
-    id: 'yadyar_alarm_v2',
-    name: 'یادآورهای یاد‌یار',
-    importance: 5,
-    visibility: 1,
-    sound: 'beep.wav',
-    vibration: true
-  });
-}
-
-async function nativeSchedule(it, noNag){
-  if (!NATIVE) return '';
-  if (!LN) return 'پلاگین اعلان در برنامه پیدا نشد.';
-  try {
-    let perm = await LN.checkPermissions();
-    if (perm.display !== 'granted') perm = await LN.requestPermissions();
-    if (perm.display !== 'granted') return 'اجازه اعلان داده نشده است. از تنظیمات گوشی فعالش کنید.';
-    let exactNote = '';
-    try {
-      const ex = await LN.checkExactNotificationSetting();
-      if (ex.exact_alarm !== 'granted') {
-        exactNote = ' (آلارم دقیق مجاز نیست؛ ممکن است با تأخیر بیاید)';
-        try { await LN.changeExactNotificationSetting(); } catch(e){}
-      }
-    } catch(e){}
-
-    const schedule = { at: new Date(it.ts), allowWhileIdle: true };
-    if (it.rep) schedule.every = it.rep;
-
-    const list = [{
-      id: nid(it.id), 
-      title: 'یادآور یاد‌یار', 
-      body: it.title, 
-      schedule
-    }];
-    if (!noNag) {
-      for (let k = 1; k <= NAG_COUNT; k++) {
-        list.push({
-          id: nagId(it.id, k),
-          title: 'یادآور یاد‌یار',
-          body: it.title,
-          schedule: { at: new Date(it.ts + k * NAG_MS), allowWhileIdle: true }
-        });
-      }
-    }
-    await LN.schedule({ notifications: list });
-    const p2 = n => String(n).padStart(2, '0');
-    const d = new Date(it.ts);
-    return 'اعلان برای ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ' ثبت شد' + (noNag ? '' : ' (تکرار هر ۵ دقیقه تا تیک خوردن)') + exactNote;
-  } catch(e){ return 'خطا در زمان‌بندی اعلان: ' + (e.message || e); }
-}
-
-async function nativeCancel(id){ 
-  if (NATIVE) {
-    try { 
-      const ids = [{ id: nid(id) }];
-      for (let k = 1; k <= NAG_COUNT; k++) ids.push({ id: nagId(id, k) });
-      await LN.cancel({ notifications: ids }); 
-    } catch(e){} 
-  }
-}
-
-
-initShamsiPicker();
-if (NATIVE){
-  $('#muteRow').classList.remove('hidden'); 
-  $('#mutebeep').checked = muteOn();
-  $('#mutebeep').onchange = e => { 
-    try { localStorage.setItem('nudgemate.mute', e.target.checked ? '1' : '0'); } catch(x){} 
-    toast(e.target.checked ? 'روشن شد.' : 'خاموش شد.'); 
-  };
-}
-beepMute(false);
-render();
-
-/* ---------- دفتر کادوها: ارزش امروز بر اساس تورم و دلار ---------- */
-(function(){ try {
-  const BASE = 1395;
-  const DEF_USD = {1395:3500,1396:3900,1397:9000,1398:12500,1399:24000,1400:25500,1401:37000,1402:50000,1403:62000,1404:100000,1405:200000};
-  const DEF_INF = {1395:9,1396:10,1397:30,1398:41,1399:37,1400:40,1401:46,1402:41,1403:35,1404:50,1405:88};
-  const DEF_NOW = 272000;
-  const GK = 'yadyar.gifts.v1', RK = 'yadyar.rates.v1';
-  const MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
-  const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e){ return d; } };
-  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
-
-  let gifts = load(GK, []); if (!Array.isArray(gifts)) gifts = [];
-  let rates = load(RK, {}); if (!rates || typeof rates !== 'object') rates = {};
-  const normRates = () => {
-    rates.usdNow = Number(rates.usdNow) > 0 ? Number(rates.usdNow) : DEF_NOW;
-    rates.usd = Object.assign({}, DEF_USD, rates.usd || {});
-    rates.inf = Object.assign({}, DEF_INF, rates.inf || {});
-  };
-  normRates();
-
-  const fa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
-  const money = n => fa(Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '٬'));
-  const short = n => {
-    const f = (v, u) => fa((Math.round(v * 10) / 10).toString().replace(/\.0$/, '').replace('.', '٫')) + ' ' + u;
-    if (n >= 1e9) return f(n / 1e9, 'میلیارد');
-    if (n >= 1e6) return f(n / 1e6, 'میلیون');
-    return '';
-  };
-  const both = n => money(n) + ' تومان' + (short(n) ? ' (≈ ' + short(n) + ')' : '');
-
-  function parseAmt(str){
-    let t = normDigits(String(str || '')).replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/تومان|تومن/g, '');
-    const m = t.match(/^(\d+(?:\.\d+)?)(میلیارد|میلیون|هزار)?$/);
-    if (!m) return NaN;
-    const mul = { 'میلیارد': 1e9, 'میلیون': 1e6, 'هزار': 1e3 }[m[2]] || 1;
-    return Math.round(parseFloat(m[1]) * mul);
-  }
-  const parseNum = str => { const n = parseFloat(normDigits(String(str || '')).replace(/[٬,،\s]/g, '')); return isFinite(n) ? n : NaN; };
-
-  const nowJ = () => { const d = new Date(); return g_to_j(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
-  const yfrac = (m, d) => ((m <= 6 ? (m - 1) * 31 + d : 186 + (m - 7) * 30 + d) - 1) / 365;
-  const rInf = y => { const v = parseFloat(rates.inf[y]); return isFinite(v) && v >= 0 ? v : (DEF_INF[Math.min(y, 1405)] || 40); };
-  const rUsd = y => { const v = parseFloat(rates.usd[y]); return v > 0 ? v : (DEF_USD[Math.min(y, 1405)] || DEF_USD[1405]); };
-  function idx(y, m, d){
-    let v = 1;
-    for (let k = BASE; k < y; k++) v *= 1 + rInf(k) / 100;
-    return v * Math.pow(1 + rInf(y) / 100, yfrac(m, d));
-  }
-  function calc(g){
-    const n = nowJ();
-    const kInf = idx(n[0], n[1], n[2]) / idx(g.jy, g.jm, g.jd);
-    const usdThen = g.usd > 0 ? g.usd : rUsd(g.jy);
-    const kUsd = rates.usdNow / usdThen;
-    return { kInf, kUsd, inf: g.amount * kInf, usd: g.amount * kUsd, usdThen, usdGiven: g.usd > 0 };
-  }
-
-  // انتخاب تاریخ
-  const gY = $('#gY'), gM = $('#gM'), gD = $('#gD');
-  const nj = nowJ();
-  for (let y = nj[0]; y >= BASE; y--) gY.insertAdjacentHTML('beforeend', `<option value="${y}">${fa(y)}</option>`);
-  MONTHS.forEach((m, i) => gM.insertAdjacentHTML('beforeend', `<option value="${i + 1}">${m}</option>`));
-  function fillDays(){
-    const keep = Number(gD.value) || nj[2], max = Number(gM.value) <= 6 ? 31 : 30;
-    gD.innerHTML = '';
-    for (let d = 1; d <= max; d++) gD.insertAdjacentHTML('beforeend', `<option value="${d}">${fa(d)}</option>`);
-    gD.value = String(Math.min(keep, max));
-  }
-  gM.value = String(nj[1]); fillDays(); gY.value = String(nj[0]); gD.value = String(nj[2]);
-  gM.addEventListener('change', fillDays);
-
-  // لیست
-  function render(){
-    const q = ($('#gFind').value || '').trim();
-    const list = gifts.filter(g => !q || String(g.who).includes(q))
-      .sort((a, b) => (b.jy - a.jy) || (b.jm - a.jm) || (b.jd - a.jd) || (b.id - a.id));
-    const tot = { in: { n: 0, a: 0, i: 0, u: 0 }, out: { n: 0, a: 0, i: 0, u: 0 } };
-    $('#gList').innerHTML = list.map(g => {
-      const c = calc(g), t = tot[g.kind === 'out' ? 'out' : 'in'];
-      t.n++; t.a += g.amount; t.i += c.inf; t.u += c.usd;
-      return `<li class="item gift"><div class="t">
-        <b>${esc(String(g.who))}${g.occ ? ' — ' + esc(String(g.occ)) : ''}<span class="gbadge">${g.kind === 'out' ? 'دادم' : 'گرفتم'}</span></b>
-        <small>${fa(g.jd)} ${MONTHS[g.jm - 1]} ${fa(g.jy)} · ثبت‌شده: ${both(g.amount)}</small>
-        <small>با تورم: ≈ <b>${both(c.inf)}</b> (×${fa(c.kInf.toFixed(2))})</small>
-        <small>با دلار: ≈ <b>${both(c.usd)}</b> (×${fa(c.kUsd.toFixed(2))}${c.usdGiven ? '' : '، نرخ تقریبی آن سال'})</small>
-      </div><button class="x" aria-label="حذف" data-gdel="${g.id}">×</button></li>`;
-    }).join('') || '<li class="empty">هنوز کادویی ثبت نشده.</li>';
-    const box = $('#gTotals');
-    if (!list.length) { box.classList.add('hidden'); return; }
-    const line = (label, t) => t.n ? `<div>${label} (${fa(t.n)} مورد): ثبت‌شده <b>${both(t.a)}</b><br>&nbsp;&nbsp;امروز با تورم ≈ <b>${both(t.i)}</b><br>&nbsp;&nbsp;امروز با دلار ≈ <b>${both(t.u)}</b></div>` : '';
-    box.innerHTML = [line('گرفته‌ام', tot.in), line('داده‌ام', tot.out)].filter(Boolean).join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">');
-    box.classList.remove('hidden');
-  }
-
-  // ثبت و حذف
-  $('#gSave').onclick = () => {
-    const who = $('#gWho').value.trim(), amount = parseAmt($('#gAmt').value);
-    if (!who) return toast('نام شخص را بنویسید.');
-    if (!(amount > 0)) return toast('مبلغ را درست وارد کنید (مثلاً ۳ میلیون یا ۳۰۰۰۰۰۰).');
-    const usd = $('#gUsd').value.trim() ? parseNum($('#gUsd').value) : 0;
-    if ($('#gUsd').value.trim() && !(usd > 0)) return toast('نرخ دلار را درست وارد کنید.');
-    gifts.push({ id: Date.now(), who, occ: $('#gOcc').value.trim(), kind: $('#gKind').value,
-      jy: Number(gY.value), jm: Number(gM.value), jd: Number(gD.value), amount, usd: usd > 0 ? usd : 0 });
-    save(GK, gifts);
-    $('#gWho').value = ''; $('#gOcc').value = ''; $('#gAmt').value = ''; $('#gUsd').value = '';
-    render();
-    toast('کادو ثبت شد.');
-  };
-  $('#gList').addEventListener('click', e => {
-    const b = e.target.closest('[data-gdel]'); if (!b) return;
-    if (!confirm('این مورد حذف شود؟')) return;
-    gifts = gifts.filter(g => String(g.id) !== b.dataset.gdel);
-    save(GK, gifts); render();
-  });
-  $('#gFind').addEventListener('input', render);
-
-  // تنظیم نرخ‌ها
-  function drawRates(){
-    $('#gUsdNow').value = rates.usdNow;
-    let h = '<b>سال</b><b>دلار (تومان)</b><b>تورم ٪</b>';
-    for (let y = BASE; y <= nj[0]; y++) {
-      h += `<span>${fa(y)}</span><input data-ru="${y}" inputmode="numeric" value="${rUsd(y)}"><input data-ri="${y}" inputmode="decimal" value="${rInf(y)}">`;
-    }
-    $('#gRatesGrid').innerHTML = h;
-  }
-  $('#gUsdNow').addEventListener('change', e => {
-    const v = parseNum(e.target.value);
-    if (v > 0) { rates.usdNow = v; save(RK, rates); render(); } else { e.target.value = rates.usdNow; }
-  });
-  $('#gRatesGrid').addEventListener('change', e => {
-    const t = e.target, v = parseNum(t.value);
-    if (t.dataset.ru) { if (v > 0) rates.usd[t.dataset.ru] = v; t.value = rUsd(Number(t.dataset.ru)); }
-    if (t.dataset.ri) { if (v >= 0) rates.inf[t.dataset.ri] = v; t.value = rInf(Number(t.dataset.ri)); }
-    save(RK, rates); render();
-  });
-  $('#gReset').onclick = () => { if (!confirm('نرخ‌ها به مقادیر پیش‌فرض برگردند؟')) return; rates = {}; normRates(); save(RK, rates); drawRates(); render(); };
-
-  drawRates(); render();
-} catch(err){ try { dbg('دفتر کادوها: ' + err.message); } catch(e){} } })();
-</script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

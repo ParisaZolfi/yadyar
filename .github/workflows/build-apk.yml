@@ -2,6 +2,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['data/**']
   workflow_dispatch:
 jobs:
   apk:
@@ -13,6 +14,8 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
+      - name: Run tests
+        run: npm test
       - run: npx cap add android
       - name: Allow speech recognition service (Android 11+)
         run: sed -i 's#</manifest>#    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml
