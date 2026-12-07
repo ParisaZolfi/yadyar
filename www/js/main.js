@@ -1,9 +1,10 @@
 import { g_to_j, j_to_g } from './jalali.js';
 import { normDigits, normText, parseWhen, parseTimeOnly } from './parse-time.js';
-import { BASE_YEAR, MONTHS, DEFAULT_USD_POINTS, faNum as fa, money, both, parseAmount, parseNumber, mergePoints, usdOn, toISO, valueToday } from './gifts.js';
+import { BASE_YEAR, MONTHS, DEFAULT_USD_POINTS, faNum as fa, money, both, parseAmount, parseNumber, mergePoints, usdOn, toISO, valueToday, netOf } from './gifts.js';
 import { fetchRemoteRates } from './rates.js';
 import { RATES_URL, ratesUrlConfigured } from './config.js';
 import { openCalendar } from './calendar.js';
+import { SOUNDS, normalizeSettings, resolveTheme, channelIdFor } from './settings.js';
 
 const $ = s => document.querySelector(s);
 const dbg = m => { const h = document.querySelector('#hint'); if (h) h.textContent = 'خطا: ' + m; try { toast('خطا: ' + m); } catch (e) {} };
@@ -26,6 +27,34 @@ const KEY = 'nudgemate.v1';
 let items = [];
 try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { items = []; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
+
+/* ---------- تنظیمات ظاهر و صدای اعلان ---------- */
+const SET_KEY = 'yadyar.settings.v1';
+let settings = (() => { try { return normalizeSettings(JSON.parse(localStorage.getItem(SET_KEY))); } catch (e) { return normalizeSettings(null); } })();
+const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+function applySettings(){
+  const root = document.documentElement, theme = resolveTheme(settings.theme, !!(darkMQ && darkMQ.matches));
+  root.dataset.theme = theme;
+  root.dataset.font = settings.font;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#14101F' : '#FFF6F1');
+}
+if (darkMQ) darkMQ.addEventListener('change', () => { if (settings.theme === 'system') applySettings(); });
+applySettings();
+
+// کانال اعلان برای صدای انتخابی؛ اگر «پیش‌فرض گوشی» باشد یا ساخت کانال شکست بخورد، رفتار قبلی (بدون کانال) حفظ می‌شود
+const channelsMade = new Set();
+async function soundChannel(){
+  const id = channelIdFor(settings.sound);
+  if (!id || !NATIVE || !LN) return null;
+  try {
+    if (!channelsMade.has(id)) {
+      await LN.createChannel({ id, name: 'یادآورها — ' + SOUNDS[settings.sound].label, importance: 5, visibility: 1, sound: SOUNDS[settings.sound].file, vibration: true });
+      channelsMade.add(id);
+    }
+    return { channelId: id, sound: SOUNDS[settings.sound].file };
+  } catch (e) { return null; }
+}
 
 function initShamsiPicker() {
   const now = new Date();
@@ -252,7 +281,9 @@ function render(){
     <input type="checkbox" style="width:22px" aria-label="انجام شد" ${i.done?'checked':''} data-done="${i.id}">
     <div class="t"><b>${esc(i.title)}</b><small>${fmt(i.ts)}${i.rep?' · تکرار':''}${!i.done&&i.ts<Date.now()?' · گذشته':''}</small></div>
     <button class="x" aria-label="حذف" data-del="${i.id}">×</button></li>`;
-  $('#upcoming').innerHTML = up.map(row).join('') || '<li class="empty">هنوز یادآوری ثبت نشده.<br>برای شروع، دکمهٔ میکروفون پایین صفحه را بزنید.</li>';
+  $('#upcoming').innerHTML = up.map(row).join('') || '<li class="empty">هنوز یادآوری ثبت نشده.<br>برای شروع، دکمهٔ + پایین صفحه را بزنید.</li>';
+  $('#cntUp').textContent = fa(up.length);
+  $('#cntDone').textContent = fa(items.filter(i=>i.done).length);
   $('#past').innerHTML = items.filter(i=>i.done).sort((a,b)=>b.ts-a.ts).slice(0,15).map(row).join('') || '<li class="empty">هنوز چیزی انجام نشده.</li>';
 }
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -318,12 +349,14 @@ async function fire(it){
     } catch(e){}
   } else if (NATIVE && it.fired && Date.now() > it.ts + (NAG_COUNT + 1) * NAG_MS) { // تکرار یادآوری؛ اولین اعلان را خود زمان‌بندی بومی می‌دهد
     try {
+      const ch = await soundChannel();
       await LN.schedule({
         notifications: [{
           id: nid(it.id) + Math.floor(Math.random()*1000), 
           title: 'یادآور یاد‌یار', 
           body: it.title,
-          schedule: { at: new Date(Date.now() + 1000) }
+          schedule: { at: new Date(Date.now() + 1000) },
+          ...(ch || {})
         }]
       });
     } catch(e){ toast('خطای اعلان: ' + (e.message || e)); }
@@ -351,17 +384,6 @@ setInterval(() => {
   }
 }, 10000);
 
-async function ensureChannel(){
-  await LN.createChannel({
-    id: 'yadyar_alarm_v2',
-    name: 'یادآورهای یاد‌یار',
-    importance: 5,
-    visibility: 1,
-    sound: 'beep.wav',
-    vibration: true
-  });
-}
-
 async function nativeSchedule(it, noNag){
   if (!NATIVE) return '';
   if (!LN) return 'پلاگین اعلان در برنامه پیدا نشد.';
@@ -380,12 +402,14 @@ async function nativeSchedule(it, noNag){
 
     const schedule = { at: new Date(it.ts), allowWhileIdle: true };
     if (it.rep) schedule.every = it.rep;
+    const ch = (await soundChannel()) || {};
 
     const list = [{
       id: nid(it.id), 
       title: 'یادآور یاد‌یار', 
       body: it.title, 
-      schedule
+      schedule,
+      ...ch
     }];
     if (!noNag) {
       for (let k = 1; k <= NAG_COUNT; k++) {
@@ -393,7 +417,8 @@ async function nativeSchedule(it, noNag){
           id: nagId(it.id, k),
           title: 'یادآور یاد‌یار',
           body: it.title,
-          schedule: { at: new Date(it.ts + k * NAG_MS), allowWhileIdle: true }
+          schedule: { at: new Date(it.ts + k * NAG_MS), allowWhileIdle: true },
+          ...ch
         });
       }
     }
@@ -426,7 +451,6 @@ function closeSheet(id){
   if (!document.querySelector('.sheet:not(.hidden)')) document.body.classList.remove('noscroll');
 }
 (function(){
-  const ICON_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>';
   const ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   let tab = 'rem';
   function showTab(t){
@@ -435,8 +459,8 @@ function closeSheet(id){
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     const fab = $('#fab');
     fab.classList.toggle('hidden', t === 'set');
-    fab.innerHTML = t === 'gift' ? ICON_PLUS : ICON_MIC;
-    fab.setAttribute('aria-label', t === 'gift' ? 'ثبت کادوی جدید' : 'یادآور جدید با صدا');
+    fab.innerHTML = ICON_PLUS;
+    fab.setAttribute('aria-label', t === 'gift' ? 'ثبت کادوی جدید' : 'یادآور جدید');
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -444,12 +468,10 @@ function closeSheet(id){
     if (tab === 'gift') document.dispatchEvent(new Event('open-gift'));
     else { resetForm(); openSheet('shRem'); }
   });
-  $('#remSeg').addEventListener('click', e => {
-    const b = e.target.closest('[data-seg]'); if (!b) return;
-    document.querySelectorAll('#remSeg button').forEach(x => x.classList.toggle('on', x === b));
-    $('#upcoming').classList.toggle('hidden', b.dataset.seg !== 'up');
-    $('#past').classList.toggle('hidden', b.dataset.seg !== 'done');
-  });
+  document.querySelectorAll('.acc-h').forEach(b => b.addEventListener('click', () => {
+    const open = $(b.dataset.target).classList.toggle('hidden') === false;
+    b.setAttribute('aria-expanded', String(open));
+  }));
   document.addEventListener('click', e => {
     const c = e.target.closest('[data-close]');
     if (c) closeSheet(c.closest('.sheet').id);
@@ -508,7 +530,13 @@ function closeSheet(id){
     const box = $('#gTotals');
     if (!list.length) { box.classList.add('hidden'); return; }
     const line = (label, t) => t.n ? `<div>${label} (${fa(t.n)} مورد)<br>ثبت‌شده: <b>${both(t.a)}</b><br>ارزش امروز: <b>${both(t.u)}</b></div>` : '';
-    box.innerHTML = [line('گرفته‌ام', tot.in), line('داده‌ام', tot.out)].filter(Boolean).join('<hr>');
+    const dirText = { in: 'در مجموع بیشتر کادو گرفته‌اید', out: 'در مجموع بیشتر کادو داده‌اید', even: 'کادوهای گرفته‌شده و داده‌شده برابرند' };
+    let net = '';
+    if (tot.in.n && tot.out.n) {
+      const a = netOf(tot.in.a, tot.out.a), u = netOf(tot.in.u, tot.out.u);
+      net = `<div class="net"><span class="nl">جمع خالص (گرفته‌ام − داده‌ام) · ${dirText[u.dir]}</span>ثبت‌شده: <b>${both(a.value)}</b>${a.dir === 'out' ? ' (به‌نفع طرف مقابل)' : ''}<br>ارزش امروز: <b>${both(u.value)}</b>${u.dir === 'out' ? ' (به‌نفع طرف مقابل)' : ''}</div>`;
+    }
+    box.innerHTML = [line('جمع کادوهای گرفته‌ام', tot.in), line('جمع کادوهای داده‌ام', tot.out), net].filter(Boolean).join('<hr>');
     box.classList.remove('hidden');
   }
 
@@ -559,3 +587,24 @@ function closeSheet(id){
     });
   }
 } catch(err){ try { dbg('دفتر کادوها: ' + err.message); } catch(e){} } })();
+
+/* ---------- رابط تنظیمات: حالت نمایش، فونت، صدای اعلان ---------- */
+(function(){ try {
+  const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} };
+  const sel = $('#soundSel');
+  sel.innerHTML = Object.keys(SOUNDS).map(k => `<option value="${k}">${SOUNDS[k].label}</option>`).join('');
+  function sync(){
+    document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === settings.theme));
+    document.querySelectorAll('[data-font-set]').forEach(b => b.classList.toggle('on', b.dataset.fontSet === settings.font));
+    sel.value = settings.sound;
+    $('#soundPlay').disabled = !SOUNDS[settings.sound].file;
+  }
+  $('#themeSel').addEventListener('click', e => { const b = e.target.closest('[data-theme-set]'); if (!b) return; settings = normalizeSettings({ ...settings, theme: b.dataset.themeSet }); saveSettings(); applySettings(); sync(); });
+  $('#fontSel').addEventListener('click', e => { const b = e.target.closest('[data-font-set]'); if (!b) return; settings = normalizeSettings({ ...settings, font: b.dataset.fontSet }); saveSettings(); applySettings(); sync(); });
+  sel.addEventListener('change', () => { settings = normalizeSettings({ ...settings, sound: sel.value }); saveSettings(); sync(); });
+  $('#soundPlay').addEventListener('click', () => {
+    const f = SOUNDS[settings.sound].file; if (!f) return;
+    try { new Audio('sounds/' + f).play().catch(() => toast('پخش نمونه ممکن نشد.')); } catch (e) { toast('پخش نمونه ممکن نشد.'); }
+  });
+  sync();
+} catch(err){ try { dbg('تنظیمات: ' + err.message); } catch(e){} } })();

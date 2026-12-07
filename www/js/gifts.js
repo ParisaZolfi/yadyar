@@ -74,3 +74,9 @@ export function valueToday(gift, points, todayISO, nowOverride){
   const kUsd = usdNow / usdThen;
   return { kUsd, usd: gift.amount * kUsd, usdThen, usdNow };
 }
+
+// جمع خالص کادوها: گرفته − داده. dir: 'in' = بیشتر گرفته‌اید، 'out' = بیشتر داده‌اید، 'even' = برابر
+export function netOf(inValue, outValue){
+  const diff = (Number(inValue) || 0) - (Number(outValue) || 0);
+  return { value: Math.abs(diff), dir: diff > 0 ? 'in' : diff < 0 ? 'out' : 'even' };
+}

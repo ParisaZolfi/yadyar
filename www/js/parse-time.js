@@ -11,6 +11,9 @@ export const WORD_NUMS = {
   'بیست': 20, 'سی': 30, 'چهل': 40, 'پنجاه': 50, 'شصت': 60
 };
 
+// ساعت‌های ۱ تا ۱۲ به‌صورت گفتاری (برای «ساعت شش و نیم»)
+const HOUR_WORDS = { 'دوازده': 12, 'یازده': 11, 'یک': 1, 'یه': 1, 'دو': 2, 'سه': 3, 'چهار': 4, 'پنج': 5, 'شش': 6, 'هفت': 7, 'هشت': 8, 'نه': 9, 'ده': 10 };
+
 export function normText(raw){
   let t = normDigits(raw).replace(/\u200c/g, ' ');
   const UNITS = '(دقیقه|دیقه|ساعت|روز|هفته|ماه|سال)';
@@ -18,11 +21,18 @@ export function normText(raw){
   // اعداد مرکب مثل «بیست و پنج»
   t = t.replace(/(بیست|سی|چهل|پنجاه|شصت)\s*و\s*(یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه)(?![\u0600-\u06FF])/g,
     (_, a, b) => String(WORD_NUMS[a] + WORD_NUMS[b]));
+  // «بیست و 5 دقیقه» (ده‌گان به حروف، یکان به رقم)
+  t = t.replace(/(?<![\u0600-\u06FF])(بیست|سی|چهل|پنجاه|شصت)\s*و\s*([1-9])(?!\d)/g, (_, a, b) => String(WORD_NUMS[a] + +b));
   for (const word of words) {
     const regex = new RegExp('(?<![\\u0600-\\u06FF])' + word + '\\s*' + UNITS, 'g');
     t = t.replace(regex, WORD_NUMS[word] + ' $1');
   }
-  t = t.replace(/(\d+)\s*و\s*(\d+)\s*(?=دقیقه|دیقه)/g, (_, a, b) => String(+a + +b)); // «بیست و 5 دقیقه»
+  // «بیست و 5 دقیقه» ← 25؛ ولی «ساعت 6 و 30 دقیقه» دست‌نخورده می‌ماند
+  t = t.replace(/(?<!ساعت\s*)(?<!\d)([2-5]0)\s*و\s*([1-9])\s*(?=دقیقه|دیقه)/g, (_, a, b) => String(+a + +b));
+  // ساعت‌های گفتاری: «ساعت شش و نیم» ← «ساعت 6 و نیم»
+  t = t.replace(new RegExp('ساعت\\s*(' + Object.keys(HOUR_WORDS).join('|') + ')(?![\\u0600-\\u06FF])', 'g'), (_, w) => 'ساعت ' + HOUR_WORDS[w]);
+  // «شش و نیم عصر» (بدون کلمهٔ ساعت) ← «ساعت 6 و نیم عصر»
+  t = t.replace(new RegExp('(?<![\\u0600-\\u06FF\\d])(' + Object.keys(HOUR_WORDS).join('|') + ')\\s*و\\s*(نیم|ربع)(?![\\u0600-\\u06FF])(?=\\s*(?:صبح|ظهر|عصر|شب|بعد\\s*از\\s*ظهر|بعدازظهر|امروز|فردا))', 'g'), (_, w, k) => 'ساعت ' + HOUR_WORDS[w] + ' و ' + k);
   return t.replace(/\s+/g, ' ');
 }
 
@@ -33,7 +43,9 @@ export function parseWhen(raw){
   const text = normText(raw), now = new Date(), d = new Date(now);
   const AFTER = '(?:دیگه|دیگر|بعد)?';
   let m;
+  const hasClock = /(?<!\d\s*)ساعت\s*\d/.test(text) || /(?<![\d:])\d{1,2}\s*[:٫]\s*\d{2}(?!\d)/.test(text);
 
+  if (!hasClock) {
   if (new RegExp('ربع\\s*(?:ساعت\\s*)?' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+15); return {date:d, ok:true}; }
   if (new RegExp('نیم\\s*ساعت\\s*' + AFTER).test(text)){ d.setMinutes(d.getMinutes()+30); return {date:d, ok:true}; }
   
@@ -55,6 +67,7 @@ export function parseWhen(raw){
     else if (u === 'ماه') d.setMonth(d.getMonth() + n);
     else if (u === 'سال') d.setFullYear(d.getFullYear() + n);
     return {date:d, ok:true};
+  }
   }
 
   if (/هفته\s*(?:بعد|آینده)/.test(text) && !Object.keys(DAYS_MAP).some(k => text.includes(k))){ d.setDate(d.getDate()+7); return parseTimeOnly(text, d); }
@@ -100,9 +113,17 @@ export function parseWhen(raw){
 }
 
 export function parseTimeOnly(text, d, foundDate = false){
-  const m = text.match(/ساعت\s*(\d{1,2})(?:\s*[:٫]\s*(\d{2}))?(?:\s*و\s*(\d{1,2})\s*(?:دقیقه|دیقه)|\s*و\s*(نیم)|\s*و\s*(ربع))?/);
-  if (m){
-    let h=+m[1], min = m[2]?+m[2]: m[3]?+m[3]: m[4]?30: m[5]?15:0;
+  text = normText(text);
+  const SUF = '(?:\\s*و\\s*(\\d{1,2})\\s*(?:دقیقه|دیقه)|\\s*و\\s*(نیم)|\\s*و\\s*(ربع))?';
+  let h = null, min = 0, m;
+  if ((m = text.match(new RegExp('ساعت\\s*(\\d{1,2})(?:\\s*[:٫]\\s*(\\d{2}))?' + SUF)))) {
+    h = +m[1]; min = m[2] ? +m[2] : m[3] ? +m[3] : m[4] ? 30 : m[5] ? 15 : 0;
+  } else if ((m = text.match(/(?<![\d:])(\d{1,2})\s*[:٫]\s*(\d{2})(?!\d)/))) {          // «6:30 عصر» بدون کلمهٔ ساعت
+    h = +m[1]; min = +m[2];
+  } else if ((m = text.match(/(?<![\d:])(\d{1,2})\s*و\s*(نیم|ربع)(?![\u0600-\u06FF])(?!\s*(?:ساعت|دقیقه|دیقه|روز|هفته|ماه|سال))/))) {
+    h = +m[1]; min = m[2] === 'نیم' ? 30 : 15;                                      // «6 و نیم عصر»
+  }
+  if (h !== null && h <= 23 && min <= 59){
     const pm = /(عصر|شب|بعد\s*از\s*ظهر|بعدازظهر)/.test(text), noon = /ظهر/.test(text) && !pm, am = /صبح/.test(text);
     if (pm && h<12) h+=12; else if (noon && h<7) h+=12; else if (am && h===12) h=0;
     d.setHours(h, min, 0, 0);

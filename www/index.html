@@ -4,27 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF6F1">
+<script>
+try{var _s=JSON.parse(localStorage.getItem('yadyar.settings.v1')||'{}'),_d=document.documentElement;
+_d.dataset.theme=_s.theme==='dark'||(_s.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+_d.dataset.font=_s.font==='system'?'system':'vazir';}catch(e){}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Yad Yar | یادآور صوتی</title>
 <style>
-:root{--ink:#26106B;--bg:#FFF6F1;--card:#FFFFFF;--accent:#E9573F;--accent-d:#C23F29;--soft:#FFE7DE;--mute:#6A5C92;--line:#F1DDD3;
+@font-face{font-family:VazirmatnApp;src:url(fonts/Vazirmatn.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+:root{--ink:#26106B;--bg:#FFF6F1;--card:#FFFFFF;--surface:#FFFFFF;--field:#FFF8F5;--chip:#FFF2EE;--accent:#E9573F;--accent-d:#C23F29;--soft:#FFE7DE;--mute:#6A5C92;--line:#F1DDD3;
+ --primary:#26106B;--on-primary:#FFFFFF;--alt-border:#E6BBAB;--dis:#CFC6DD;--toast-bg:#26106B;--toast-fg:#FFEDE4;--shadow:rgba(38,16,107,.06);
+ --font:VazirmatnApp,Vazirmatn,"Segoe UI",Tahoma,sans-serif;
  --r:18px;--tabs:64px;box-sizing:border-box}
+html[data-font="system"]{--font:system-ui,"Segoe UI",Tahoma,sans-serif}
+html[data-theme="dark"]{color-scheme:dark;--ink:#EDE7FF;--bg:#14101F;--card:#1F1A30;--surface:#1F1A30;--field:#2A2440;--chip:#2E2433;--accent:#F0674F;--accent-d:#FF8A73;--soft:#3A2A33;--mute:#A79FC4;--line:#352E4F;
+ --primary:#6C56D6;--on-primary:#FFFFFF;--alt-border:#5A4A70;--dis:#5A5273;--toast-bg:#EDE7FF;--toast-fg:#1B1230;--shadow:rgba(0,0,0,.35)}
 *{box-sizing:inherit}
 html,body{margin:0}
-body{background:var(--bg);min-height:100vh;color:var(--ink);font-family:Vazirmatn,"Segoe UI",Tahoma,sans-serif;line-height:1.7;
+body{background:var(--bg);min-height:100vh;color:var(--ink);font-family:var(--font);line-height:1.7;
  padding-top:env(safe-area-inset-top,0);-webkit-tap-highlight-color:transparent}
 body.noscroll{overflow:hidden}
 .hidden{display:none!important}
 button{font:inherit;color:inherit}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
 /* سربرگ */
 .top{display:flex;align-items:center;gap:12px;padding:14px 18px 6px;max-width:560px;margin:0 auto}
-.top img{height:46px;width:auto;object-fit:contain}
-.top b{display:block;font-size:1.05rem;line-height:1.3}
-.top span{display:block;color:var(--mute);font-size:.82rem}
+.top img{height:64px;width:auto;object-fit:contain}
+html[data-theme="dark"] .top img{background:#FFF6F1;border-radius:14px;padding:4px 10px}
 
 main{max-width:560px;margin:0 auto;padding:6px 16px calc(var(--tabs) + 110px + env(safe-area-inset-bottom,0))}
 .page{display:none}
@@ -32,24 +42,26 @@ main{max-width:560px;margin:0 auto;padding:6px 16px calc(var(--tabs) + 110px + e
 
 /* تب‌های پایین */
 .tabs{position:fixed;inset-inline:0;bottom:0;height:calc(var(--tabs) + env(safe-area-inset-bottom,0));padding-bottom:env(safe-area-inset-bottom,0);
- background:#fff;border-top:1px solid var(--line);display:flex;z-index:20}
+ background:var(--surface);border-top:1px solid var(--line);display:flex;z-index:20}
 .tabs button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mute);font-size:.74rem;cursor:pointer}
 .tabs button svg{width:24px;height:24px}
 .tabs button.on{color:var(--accent-d);font-weight:700}
 
 /* دکمهٔ شناور */
-#fab{position:fixed;inset-inline-end:20px;bottom:calc(var(--tabs) + 18px + env(safe-area-inset-bottom,0));width:64px;height:64px;border-radius:50%;border:0;
+#fab{position:fixed;right:20px;bottom:calc(var(--tabs) + 18px + env(safe-area-inset-bottom,0));width:64px;height:64px;border-radius:50%;border:0;
  background:linear-gradient(145deg,#F77C63,#E4503A);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;
  box-shadow:0 10px 22px rgba(233,87,63,.4);z-index:21}
 #fab svg{width:30px;height:30px}
 
 /* لیست‌ها */
-.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px;margin:10px 0 6px}
-.seg button{flex:1;border:0;background:none;padding:8px;border-radius:10px;color:var(--mute);cursor:pointer}
-.seg button.on{background:var(--ink);color:#fff;font-weight:700}
+.acc-h{display:flex;align-items:center;gap:10px;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0 0;font-weight:700;cursor:pointer;text-align:start}
+.acc-h .cnt{background:var(--soft);color:var(--accent-d);border-radius:10px;padding:0 9px;font-size:.78rem;font-weight:700}
+.acc-h .chev{width:20px;height:20px;margin-inline-start:auto;color:var(--mute);transition:transform .2s}
+.acc-h[aria-expanded="true"] .chev{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.acc-h .chev{transition:none}}
 ul{list-style:none;margin:0;padding:0}
-li.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0;box-shadow:0 3px 10px rgba(38,16,107,.05)}
-li.item input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink);flex:none}
+li.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0;box-shadow:0 3px 10px var(--shadow)}
+li.item input[type=checkbox]{width:22px;height:22px;accent-color:var(--primary);flex:none}
 li.item .t{flex:1;min-width:0}
 li.item .t b{display:block;overflow-wrap:anywhere}
 li.item small{color:var(--mute);display:block}
@@ -57,35 +69,37 @@ li.item.late small{color:var(--accent-d)}
 li.item.done{opacity:.55}
 li.item.gift{align-items:flex-start}
 .x{background:none;border:0;color:var(--mute);font-size:1.4rem;cursor:pointer;padding:2px 8px;line-height:1}
-.empty{color:var(--mute);text-align:center;padding:34px 12px;background:#fff;border:1px dashed var(--line);border-radius:16px;margin:12px 0}
+.empty{color:var(--mute);text-align:center;padding:34px 12px;background:var(--surface);border:1px dashed var(--line);border-radius:16px;margin:12px 0}
 .gbadge{display:inline-block;font-size:.72rem;padding:0 8px;border-radius:10px;background:var(--soft);color:var(--accent-d);margin-inline-start:6px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:0 4px 14px rgba(38,16,107,.06)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0;box-shadow:0 4px 14px var(--shadow)}
 .card h3{margin:0 0 6px;font-size:1rem}
 .sumcard{background:linear-gradient(145deg,#3B2790,#26106B);color:#fff;border-radius:var(--r);padding:14px 16px;margin:10px 0;line-height:1.9;font-size:.9rem}
 .sumcard b{color:#FFD9CA}
 .sumcard hr{border:0;border-top:1px solid rgba(255,255,255,.2);margin:8px 0}
+.sumcard .net{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 12px;margin-top:2px}
+.sumcard .net .nl{display:block;font-size:.8rem;color:#FFD9CA}
 .search{margin:6px 0 4px}
 .note{color:var(--mute);font-size:.8rem;margin:6px 0 0}
 .big{font-size:1.6rem;font-weight:800;color:var(--accent-d)}
 
 /* فرم‌ها */
 label{display:block;font-size:.85rem;color:var(--mute);margin:12px 0 4px}
-input,select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#FFF8F5;color:var(--ink);font:inherit}
+input,select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit}
 input:focus,select:focus{border-color:var(--ink)}
-.field{width:100%;text-align:start;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#FFF8F5;color:var(--ink);cursor:pointer;min-height:46px}
+.field{width:100%;text-align:start;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;min-height:46px}
 .two{display:grid;grid-template-columns:1.5fr 1fr;gap:10px}
 .row{display:flex;gap:8px;margin-top:16px}
-.btn{flex:1;padding:12px;border-radius:12px;border:0;font-weight:700;cursor:pointer;background:var(--ink);color:#fff}
-.btn.alt{background:transparent;color:var(--ink);border:1px solid #E6BBAB}
+.btn{flex:1;padding:12px;border-radius:12px;border:0;font-weight:700;cursor:pointer;background:var(--primary);color:var(--on-primary)}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--alt-border)}
 .kind{display:flex;gap:8px}
-.kind button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:#FFF8F5;cursor:pointer}
-.kind button.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
-#shamsiSummary{background:#FFF2EE;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:10px;font-size:.88rem;color:var(--accent-d);font-weight:700;text-align:center}
+.kind button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--field);cursor:pointer}
+.kind button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:700}
+#shamsiSummary{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-top:10px;font-size:.88rem;color:var(--accent-d);font-weight:700;text-align:center}
 
 /* برگهٔ پایین */
 .sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet .backdrop{position:absolute;inset:0;background:rgba(38,16,107,.45)}
-.sheet .panel{position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;background:#fff;border-radius:24px 24px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0));
+.sheet .panel{position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0));
  animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 .grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
@@ -104,37 +118,38 @@ input:focus,select:focus{border-color:var(--ink)}
 
 /* تقویم */
 .cal-overlay{position:fixed;inset:0;z-index:60;background:rgba(38,16,107,.5);display:flex;align-items:center;justify-content:center;padding:16px}
-.cal{width:100%;max-width:340px;background:#fff;border-radius:20px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.cal{width:100%;max-width:340px;background:var(--surface);border-radius:20px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .cal-head{display:flex;align-items:center;gap:6px}
 .cal-head select{padding:8px 6px;flex:1}
-.cal-nav{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#FFF8F5;font-size:1.3rem;cursor:pointer;flex:none}
+.cal-nav{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--field);font-size:1.3rem;cursor:pointer;flex:none}
 .cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-top:8px}
 .cal-week span{color:var(--mute);font-size:.8rem}
 .cal-day{aspect-ratio:1;border:0;border-radius:50%;background:none;cursor:pointer;font-size:.92rem}
-.cal-day:disabled{color:#CFC6DD;cursor:default}
+.cal-day:disabled{color:var(--dis);cursor:default}
 .cal-day.today{border:1px solid var(--accent)}
-.cal-day.sel{background:var(--ink);color:#fff;font-weight:700}
+.cal-day.sel{background:var(--primary);color:var(--on-primary);font-weight:700}
 .cal-foot{display:flex;justify-content:space-between;margin-top:10px}
 .cal-foot button{background:none;border:0;color:var(--accent-d);font-weight:700;cursor:pointer;padding:6px 10px}
 
-#toast{position:fixed;inset-inline:16px;bottom:calc(var(--tabs) + 14px + env(safe-area-inset-bottom,0));max-width:528px;margin:auto;background:var(--ink);color:#FFEDE4;
+#soundRow{display:flex;gap:8px;align-items:center}
+#soundRow select{flex:1}
+#soundRow .btn{flex:none;padding:11px 14px}
+.kind.wrap{flex-wrap:wrap}
+#toast{position:fixed;inset-inline:16px;bottom:calc(var(--tabs) + 14px + env(safe-area-inset-bottom,0));max-width:528px;margin:auto;background:var(--toast-bg);color:var(--toast-fg);
  padding:12px 16px;border-radius:14px;display:none;z-index:80}
 </style>
 </head>
 <body>
 <header class="top">
-  <img src="icons/logo.png" alt="Yad Yar">
-  <div><b>یادیار</b><span>یادآورت رو بگو، خودش ساعتش رو می‌فهمه</span></div>
+  <img src="icons/logo.png" alt="یادیار | Yad Yar">
 </header>
 
 <main>
   <!-- صفحهٔ یادآورها -->
   <section class="page active" id="pg-rem">
-    <div class="seg" id="remSeg">
-      <button type="button" class="on" data-seg="up">پیش‌رو</button>
-      <button type="button" data-seg="done">انجام‌شده</button>
-    </div>
+    <button type="button" class="acc-h" data-target="#upcoming" aria-expanded="true" aria-controls="upcoming"><span>پیش‌رو</span><span class="cnt" id="cntUp">۰</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <ul id="upcoming"></ul>
+    <button type="button" class="acc-h" data-target="#past" aria-expanded="false" aria-controls="past"><span>انجام‌شده</span><span class="cnt" id="cntDone">۰</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <ul id="past" class="hidden"></ul>
   </section>
 
@@ -154,6 +169,18 @@ input:focus,select:focus{border-color:var(--ink)}
       <label for="usdOverride">اصلاح دستی نرخ امروز (اختیاری)</label>
       <input id="usdOverride" inputmode="numeric" placeholder="خالی = نرخ خودکار">
       <p class="note">ارزش کادوها بر اساس نرخ دلار همان تاریخ محاسبه می‌شود. نرخ‌های قدیمی تقریبی‌اند.</p>
+    </div>
+    <div class="card">
+      <h3>ظاهر</h3>
+      <label>حالت نمایش</label>
+      <div class="kind" id="themeSel"><button type="button" data-theme-set="light">روشن</button><button type="button" data-theme-set="dark">تاریک</button><button type="button" data-theme-set="system">خودکار</button></div>
+      <label>فونت</label>
+      <div class="kind" id="fontSel"><button type="button" data-font-set="vazir">وزیرمتن</button><button type="button" data-font-set="system">فونت گوشی</button></div>
+    </div>
+    <div class="card">
+      <h3>صدای اعلان</h3>
+      <div id="soundRow"><select id="soundSel" aria-label="صدای اعلان"></select><button type="button" class="btn alt" id="soundPlay">پخش نمونه</button></div>
+      <p class="note">صدای انتخابی برای یادآورهایی که از این پس ثبت می‌کنید اعمال می‌شود؛ یادآورهای قبلی صدای قبلی خود را نگه می‌دارند.</p>
     </div>
     <div class="card">
       <h3>دربارهٔ یادیار</h3>
