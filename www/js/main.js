@@ -4,6 +4,7 @@ import { BASE_YEAR, MONTHS, DEFAULT_USD_POINTS, faNum as fa, money, both, parseA
 import { fetchRemoteRates } from './rates.js';
 import { RATES_URL, ratesUrlConfigured } from './config.js';
 import { openCalendar } from './calendar.js';
+import { initMeds } from './meds-ui.js';
 import { SOUNDS, normalizeSettings, resolveTheme, channelIdFor } from './settings.js';
 
 const $ = s => document.querySelector(s);
@@ -455,17 +456,18 @@ function closeSheet(id){
   let tab = 'rem';
   function showTab(t){
     tab = t;
-    for (const k of ['rem', 'gift', 'set']) $('#pg-' + k).classList.toggle('active', k === t);
+    for (const k of ['rem', 'med', 'gift', 'set']) $('#pg-' + k).classList.toggle('active', k === t);
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     const fab = $('#fab');
     fab.classList.toggle('hidden', t === 'set');
     fab.innerHTML = ICON_PLUS;
-    fab.setAttribute('aria-label', t === 'gift' ? 'ثبت کادوی جدید' : 'یادآور جدید');
+    fab.setAttribute('aria-label', t === 'gift' ? 'ثبت کادوی جدید' : t === 'med' ? 'داروی جدید' : 'یادآور جدید');
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
   $('#fab').addEventListener('click', () => {
     if (tab === 'gift') document.dispatchEvent(new Event('open-gift'));
+    else if (tab === 'med') document.dispatchEvent(new Event('open-med'));
     else { resetForm(); openSheet('shRem'); }
   });
   document.querySelectorAll('.acc-h').forEach(b => b.addEventListener('click', () => {
@@ -608,3 +610,6 @@ function closeSheet(id){
   });
   sync();
 } catch(err){ try { dbg('تنظیمات: ' + err.message); } catch(e){} } })();
+
+/* ---------- تب دارو ---------- */
+try { initMeds({ $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel }); } catch (err) { try { dbg('دارو: ' + err.message); } catch (e) {} }

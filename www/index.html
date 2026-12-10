@@ -135,6 +135,28 @@ input:focus,select:focus{border-color:var(--ink)}
 #soundRow select{flex:1}
 #soundRow .btn{flex:none;padding:11px 14px}
 .kind.wrap{flex-wrap:wrap}
+/* دارو */
+.streak{background:linear-gradient(145deg,#F77C63,#D9402B);color:#fff;border-radius:var(--r);padding:14px 16px;margin:10px 0}
+.streak .s-top{display:flex;align-items:center;gap:12px;line-height:1.5}
+.streak .flame{font-size:2.2rem}
+.streak .num{font-size:2.2rem;font-weight:800}
+.streak small{opacity:.92}
+.dots{display:flex;gap:7px;margin-top:10px}
+.dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:700;background:rgba(255,255,255,.22);color:#fff}
+.dot.ok{background:#2E9E6B}.dot.miss{background:rgba(0,0,0,.28)}.dot.today{border:2px solid #fff}
+.sec{font-size:.95rem;color:var(--mute);margin:18px 2px 4px}
+.dose .dtime{font-weight:800;font-size:1.2rem;min-width:3.6rem;color:var(--accent-d)}
+.dose.late{border-color:var(--accent)}
+.dose.done{opacity:.72}
+.take{border:0;border-radius:14px;padding:14px 16px;min-width:112px;font:inherit;font-size:1.05rem;font-weight:800;background:var(--primary);color:var(--on-primary);cursor:pointer}
+.take.on{background:transparent;color:var(--mute);border:1px solid var(--line);font-weight:600}
+.item .x{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer;flex:none}
+.stack{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.trow{display:flex;gap:8px;margin-bottom:8px}.trow input{flex:1}
+textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;resize:vertical;direction:ltr;text-align:left}
+.rep h3{margin:6px 0 0}.rep .muted{color:var(--mute);font-size:.85rem}
+.rday{margin-top:10px}.rday ul{list-style:none;margin:4px 0 0;padding:0}
+.rday li.yes{color:#2E9E6B}.rday li.no{color:var(--accent-d)}
 #toast{position:fixed;inset-inline:16px;bottom:calc(var(--tabs) + 14px + env(safe-area-inset-bottom,0));max-width:528px;margin:auto;background:var(--toast-bg);color:var(--toast-fg);
  padding:12px 16px;border-radius:14px;display:none;z-index:80}
 </style>
@@ -154,6 +176,27 @@ input:focus,select:focus{border-color:var(--ink)}
   </section>
 
   <!-- صفحهٔ کادوها -->
+  <section class="page" id="pg-med">
+    <div class="streak" id="mStreak"></div>
+    <h3 class="sec">داروهای امروز</h3>
+    <ul id="mToday"></ul>
+    <h3 class="sec">داروهای من</h3>
+    <ul id="mList"></ul>
+    <div class="card">
+      <h3>پشتیبان</h3>
+      <label for="mWho">نام شما (در گزارش دیده می‌شود)</label>
+      <input id="mWho" maxlength="30" placeholder="مثلاً: مادربزرگ">
+      <div class="stack">
+        <button type="button" class="btn" id="mSendReport">ارسال گزارش به پشتیبان</button>
+        <button type="button" class="btn alt" id="mSendProg">ارسال برنامهٔ دارو به دیگری</button>
+        <button type="button" class="btn alt" id="mRecv">دریافت کد از دیگری</button>
+      </div>
+      <p class="note">گزارش یک عکس لحظه‌ای است که خودتان می‌فرستید؛ پشتیبان آن را در اپ خودش باز می‌کند. نمایش زنده ندارد.</p>
+    </div>
+    <h3 class="sec hidden" id="mRepHead">گزارش‌های دریافتی</h3>
+    <ul id="mReports"></ul>
+    <p class="note">این بخش فقط یادآور است و جای توصیهٔ پزشک یا داروساز را نمی‌گیرد.</p>
+  </section>
   <section class="page" id="pg-gift">
     <div id="gTotals" class="sumcard hidden"></div>
     <input id="gFind" class="search" placeholder="جستجوی نام…" aria-label="جستجوی نام">
@@ -194,6 +237,7 @@ input:focus,select:focus{border-color:var(--ink)}
 
 <nav class="tabs" aria-label="بخش‌ها">
   <button type="button" class="on" data-tab="rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg>یادآورها</button>
+  <button type="button" data-tab="med"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M8.2 6.2l7.6 11.6" transform="rotate(0)"/></svg>دارو</button>
   <button type="button" data-tab="gift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-3 0-5-1-5-3s3-3 5 0c2-3 5-2 5 0s-2 3-5 3"/></svg>کادوها</button>
   <button type="button" data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>تنظیمات</button>
 </nav>
@@ -267,6 +311,53 @@ input:focus,select:focus{border-color:var(--ink)}
       <button class="btn" id="gSave">ثبت کادو</button>
       <button class="btn alt" data-close>انصراف</button>
     </div>
+  </div>
+</div>
+
+<!-- برگهٔ دارو -->
+<div class="sheet hidden" id="shMed" role="dialog" aria-modal="true" aria-label="دارو">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <h2 id="medTitle">داروی جدید</h2>
+    <label for="medName">نام دارو</label><input id="medName" maxlength="60" placeholder="مثلاً: قرص فشار">
+    <label for="medDose">مقدار (اختیاری)</label><input id="medDose" maxlength="40" placeholder="مثلاً: ۱ قرص بعد از غذا">
+    <label>ساعت‌های خوردن در روز</label>
+    <div id="medTimes"></div>
+    <button type="button" class="btn alt" id="medAddTime">+ افزودن ساعت</button>
+    <div class="stack">
+      <button type="button" class="btn" id="medSave">ذخیره</button>
+      <button type="button" class="btn alt hidden" id="medDel">حذف دارو</button>
+      <button type="button" class="btn alt" data-close>بستن</button>
+    </div>
+  </div>
+</div>
+<!-- برگهٔ متن برای ارسال -->
+<div class="sheet hidden" id="shText" role="dialog" aria-modal="true" aria-label="ارسال">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <h2 id="txTitle">ارسال</h2>
+    <p class="note">کل این متن را کپی کنید و در پیام‌رسان برای او بفرستید.</p>
+    <textarea id="txArea" rows="9" readonly></textarea>
+    <div class="stack">
+      <button type="button" class="btn" id="txCopy">کپی متن</button>
+      <button type="button" class="btn alt hidden" id="txShare">ارسال با برنامه‌های دیگر</button>
+      <button type="button" class="btn alt" data-close>بستن</button>
+    </div>
+  </div>
+</div>
+<!-- برگهٔ دریافت کد -->
+<div class="sheet hidden" id="shRecv" role="dialog" aria-modal="true" aria-label="دریافت کد">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <h2>دریافت از دیگری</h2>
+    <p class="note">پیامی را که دریافت کرده‌اید اینجا بچسبانید (گزارش دارو یا برنامهٔ دارو).</p>
+    <textarea id="rvIn" rows="4" placeholder="YYR1.… یا YYP1.…"></textarea>
+    <div class="stack"><button type="button" class="btn" id="rvGo">نمایش</button></div>
+    <div id="rvOut"></div>
+    <div class="stack"><button type="button" class="btn alt" data-close>بستن</button></div>
   </div>
 </div>
 
