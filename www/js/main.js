@@ -45,16 +45,20 @@ applySettings();
 
 // کانال اعلان برای صدای انتخابی؛ اگر «پیش‌فرض گوشی» باشد یا ساخت کانال شکست بخورد، رفتار قبلی (بدون کانال) حفظ می‌شود
 const channelsMade = new Set();
+let lastSoundError = '';
+const rawName = f => f.replace(/\.[A-Za-z0-9]+$/, '');          // اندروید نام فایل را بدون پسوند می‌خواهد
 async function soundChannel(){
   const id = channelIdFor(settings.sound);
   if (!id || !NATIVE || !LN) return null;
+  const res = rawName(SOUNDS[settings.sound].file);
   try {
     if (!channelsMade.has(id)) {
-      await LN.createChannel({ id, name: 'یادآورها — ' + SOUNDS[settings.sound].label, importance: 5, visibility: 1, sound: SOUNDS[settings.sound].file, vibration: true });
+      await LN.createChannel({ id, name: 'یادآورها — ' + SOUNDS[settings.sound].label, description: 'صدای ' + SOUNDS[settings.sound].label, importance: 5, visibility: 1, sound: res, vibration: true, lights: true });
       channelsMade.add(id);
     }
-    return { channelId: id, sound: SOUNDS[settings.sound].file };
-  } catch (e) { return null; }
+    lastSoundError = '';
+    return { channelId: id, sound: res };
+  } catch (e) { lastSoundError = (e && e.message) || String(e); return null; }
 }
 
 function initShamsiPicker() {
@@ -608,8 +612,22 @@ function closeSheet(id){
     const f = SOUNDS[settings.sound].file; if (!f) return;
     try { new Audio('sounds/' + f).play().catch(() => toast('پخش نمونه ممکن نشد.')); } catch (e) { toast('پخش نمونه ممکن نشد.'); }
   });
+  $('#soundTest').addEventListener('click', async () => {
+    const info = $('#soundInfo');
+    if (!NATIVE || !LN) { info.textContent = 'اعلان آزمایشی فقط داخل برنامهٔ نصب‌شده کار می‌کند.'; return; }
+    try {
+      let p = await LN.checkPermissions(); if (p.display !== 'granted') p = await LN.requestPermissions();
+      if (p.display !== 'granted') { info.textContent = 'اجازهٔ اعلان داده نشده است.'; return; }
+      const ch = await soundChannel();
+      if (settings.sound !== 'system' && !ch) { info.textContent = 'ساخت کانال صدا شکست خورد: ' + (lastSoundError || 'نامشخص'); return; }
+      await LN.schedule({ notifications: [{ id: 2147000001, title: 'اعلان آزمایشی یادیار', body: 'صدا: ' + SOUNDS[settings.sound].label, schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true }, ...(ch || {}) }] });
+      let extra = '';
+      try { const l = await LN.listChannels(); const c = (l.channels || []).find(x => x.id === (ch && ch.channelId)); if (c) extra = ' · کانال گوشی: صدا=' + (c.sound || 'پیش‌فرض') + '، اهمیت=' + c.importance; } catch (e) {}
+      info.textContent = 'اعلان تا ۳ ثانیه دیگر می‌آید' + (ch ? ' (کانال اختصاصی)' : ' (صدای پیش‌فرض گوشی)') + extra;
+    } catch (e) { info.textContent = 'خطا: ' + ((e && e.message) || e); }
+  });
   sync();
 } catch(err){ try { dbg('تنظیمات: ' + err.message); } catch(e){} } })();
 
 /* ---------- تب دارو ---------- */
-try { initMeds({ $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel }); } catch (err) { try { dbg('دارو: ' + err.message); } catch (e) {} }
+try { initMeds({ $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR }); } catch (err) { try { dbg('دارو: ' + err.message); } catch (e) {} }

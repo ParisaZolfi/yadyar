@@ -26,4 +26,4 @@ export function normalizeSettings(raw){
 export const resolveTheme = (theme, prefersDark) => theme === 'system' ? (prefersDark ? 'dark' : 'light') : (theme === 'dark' ? 'dark' : 'light');
 
 // شناسهٔ کانال اعلان برای هر صدا؛ null یعنی از کانال پیش‌فرض (رفتار قبلی) استفاده شود
-export const channelIdFor = sound => (has(SOUNDS, sound) && SOUNDS[sound].file) ? 'yadyar_snd_' + sound : null;
+export const channelIdFor = sound => (has(SOUNDS, sound) && SOUNDS[sound].file) ? 'yadyar_snd2_' + sound : null;

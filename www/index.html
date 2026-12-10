@@ -34,7 +34,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 /* سربرگ */
 .top{display:flex;align-items:center;gap:12px;padding:14px 18px 6px;max-width:560px;margin:0 auto}
 .top img{height:64px;width:auto;object-fit:contain}
-html[data-theme="dark"] .top img{background:#FFF6F1;border-radius:14px;padding:4px 10px}
+.top .logo-dark{display:none;height:84px}
+html[data-theme="dark"] .top .logo-light{display:none}
+html[data-theme="dark"] .top .logo-dark{display:block}
 
 main{max-width:560px;margin:0 auto;padding:6px 16px calc(var(--tabs) + 110px + env(safe-area-inset-bottom,0))}
 .page{display:none}
@@ -145,6 +147,27 @@ input:focus,select:focus{border-color:var(--ink)}
 .dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.85rem;font-weight:700;background:rgba(255,255,255,.22);color:#fff}
 .dot.ok{background:#2E9E6B}.dot.miss{background:rgba(0,0,0,.28)}.dot.today{border:2px solid #fff}
 .sec{font-size:.95rem;color:var(--mute);margin:18px 2px 4px}
+.mi-d{display:none}
+html[data-theme="dark"] .mi-l{display:none}
+html[data-theme="dark"] .mi-d{display:inline-block}
+.tabimg{width:30px;height:30px;object-fit:contain;opacity:.7;vertical-align:middle}
+.tabs button.on .tabimg{opacity:1}
+.mi-lg{width:52px;height:52px;object-fit:contain;flex:none;background:rgba(255,255,255,.9);border-radius:14px;padding:4px}
+html[data-theme="dark"] .mi-lg{background:rgba(20,16,31,.55)}
+.medmic{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:14px;margin:6px 0 4px;font:inherit;font-weight:700;background:linear-gradient(145deg,#F77C63,#E4503A);color:#fff;cursor:pointer;touch-action:none;user-select:none}
+.medmic.on{outline:3px solid var(--accent-d);transform:scale(.98)}
+#medHint{min-height:1.4em;font-size:.85rem;color:var(--mute);text-align:center;margin-bottom:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chips button{flex:1;min-width:38px;padding:9px 0;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;cursor:pointer}
+.chips button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:700}
+.preview{background:var(--chip);border-radius:14px;padding:10px 12px;margin:10px 0}
+.chips-t{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.chips-t span{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:2px 10px;font-weight:700}
+.chips-t span.night{border-color:var(--accent);color:var(--accent-d)}
+.warn{color:var(--accent-d);font-size:.88rem}
+.muted{color:var(--mute);font-size:.85rem}
+ul.chk{list-style:none;margin:6px 0;padding:0}ul.chk li{padding:4px 0}ul.chk li.night{color:var(--accent-d)}
+.foot{margin:26px 0 8px;text-align:center;font-size:.8rem;color:var(--mute)}
 .dose .dtime{font-weight:800;font-size:1.2rem;min-width:3.6rem;color:var(--accent-d)}
 .dose.late{border-color:var(--accent)}
 .dose.done{opacity:.72}
@@ -163,7 +186,8 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
 </head>
 <body>
 <header class="top">
-  <img src="icons/logo.png" alt="یادیار | Yad Yar">
+  <img class="logo-light" src="icons/logo.png" alt="یادیار | Yad Yar">
+  <img class="logo-dark" src="icons/logo-dark.png" alt="یادیار | Yad Yar">
 </header>
 
 <main>
@@ -191,11 +215,10 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
         <button type="button" class="btn alt" id="mSendProg">ارسال برنامهٔ دارو به دیگری</button>
         <button type="button" class="btn alt" id="mRecv">دریافت کد از دیگری</button>
       </div>
-      <p class="note">گزارش یک عکس لحظه‌ای است که خودتان می‌فرستید؛ پشتیبان آن را در اپ خودش باز می‌کند. نمایش زنده ندارد.</p>
     </div>
     <h3 class="sec hidden" id="mRepHead">گزارش‌های دریافتی</h3>
     <ul id="mReports"></ul>
-    <p class="note">این بخش فقط یادآور است و جای توصیهٔ پزشک یا داروساز را نمی‌گیرد.</p>
+    <p class="foot">این بخش یادآور است و جای توصیهٔ پزشک را نمی‌گیرد.</p>
   </section>
   <section class="page" id="pg-gift">
     <div id="gTotals" class="sumcard hidden"></div>
@@ -221,8 +244,15 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
       <div class="kind" id="fontSel"><button type="button" data-font-set="vazir">وزیرمتن</button><button type="button" data-font-set="system">فونت گوشی</button></div>
     </div>
     <div class="card">
+      <h3>خواب و بیداری</h3>
+      <label for="sleepWake">ساعت بیدار شدن</label><input id="sleepWake" type="time" value="07:00">
+      <label for="sleepSleep">ساعت خوابیدن</label><input id="sleepSleep" type="time" value="23:00">
+    </div>
+    <div class="card">
       <h3>صدای اعلان</h3>
       <div id="soundRow"><select id="soundSel" aria-label="صدای اعلان"></select><button type="button" class="btn alt" id="soundPlay">پخش نمونه</button></div>
+      <button type="button" class="btn alt" id="soundTest" style="margin-top:8px">اعلان آزمایشی (۳ ثانیه دیگر)</button>
+      <p class="note" id="soundInfo"></p>
       <p class="note">صدای انتخابی برای یادآورهایی که از این پس ثبت می‌کنید اعمال می‌شود؛ یادآورهای قبلی صدای قبلی خود را نگه می‌دارند.</p>
     </div>
     <div class="card">
@@ -237,7 +267,7 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
 
 <nav class="tabs" aria-label="بخش‌ها">
   <button type="button" class="on" data-tab="rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg>یادآورها</button>
-  <button type="button" data-tab="med"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M8.2 6.2l7.6 11.6" transform="rotate(0)"/></svg>دارو</button>
+  <button type="button" data-tab="med"><img class="mi mi-l tabimg" src="icons/med-light.png" alt=""><img class="mi mi-d tabimg" src="icons/med-dark.png" alt="">دارو</button>
   <button type="button" data-tab="gift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-3 0-5-1-5-3s3-3 5 0c2-3 5-2 5 0s-2 3-5 3"/></svg>کادوها</button>
   <button type="button" data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>تنظیمات</button>
 </nav>
@@ -320,15 +350,51 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
   <div class="panel">
     <div class="grab"></div>
     <h2 id="medTitle">داروی جدید</h2>
-    <label for="medName">نام دارو</label><input id="medName" maxlength="60" placeholder="مثلاً: قرص فشار">
-    <label for="medDose">مقدار (اختیاری)</label><input id="medDose" maxlength="40" placeholder="مثلاً: ۱ قرص بعد از غذا">
-    <label>ساعت‌های خوردن در روز</label>
-    <div id="medTimes"></div>
-    <button type="button" class="btn alt" id="medAddTime">+ افزودن ساعت</button>
+    <button type="button" class="medmic" id="medMic" aria-label="ضبط صدا با نگه داشتن دکمه">🎤 نگه دارید و بگویید: «استامینوفن هر هشت ساعت»</button>
+    <div id="medHint" aria-live="polite"></div>
+    <label for="medName">نام دارو</label><input id="medName" maxlength="60" placeholder="مثلاً: استامینوفن">
+    <label for="medDose">مقدار (اختیاری)</label><input id="medDose" maxlength="40" placeholder="مثلاً: ۱ قرص">
+    <label>نحوهٔ مصرف</label>
+    <div class="kind" id="medMode"><button type="button" data-mode="every">هر چند ساعت</button><button type="button" data-mode="perday">چند بار در روز</button><button type="button" data-mode="manual">ساعت دلخواه</button></div>
+    <div id="medModeEvery"><label for="medHours">هر چند ساعت؟</label><input id="medHours" type="number" inputmode="decimal" min="2" max="23" step="0.5" value="8"></div>
+    <div id="medModePerday" class="hidden"><label for="medCount">چند بار در روز؟</label><input id="medCount" type="number" inputmode="numeric" min="1" max="12" value="2"></div>
+    <div id="medModeManual" class="hidden"><label>ساعت‌ها</label><div id="medTimes"></div><button type="button" class="btn alt" id="medAddTime">+ افزودن ساعت</button></div>
+    <label>روزها</label>
+    <div class="kind" id="medDaysMode"><button type="button" data-dm="all">هر روز</button><button type="button" data-dm="dow">روزهای مشخص</button><button type="button" data-dm="step">هر چند روز</button></div>
+    <div id="medDow" class="chips hidden"></div>
+    <div id="medStepRow" class="hidden"><label for="medStep">هر چند روز یک بار؟</label><input id="medStep" type="number" inputmode="numeric" min="2" max="60" value="2"></div>
+    <label for="medCourse">مدت مصرف به روز (اختیاری)</label><input id="medCourse" type="number" inputmode="numeric" min="1" max="365" placeholder="مثلاً ۷">
+    <div class="preview" id="medPreview" aria-live="polite"></div>
     <div class="stack">
-      <button type="button" class="btn" id="medSave">ذخیره</button>
+      <button type="button" class="btn" id="medSave">بررسی و ذخیره</button>
       <button type="button" class="btn alt hidden" id="medDel">حذف دارو</button>
       <button type="button" class="btn alt" data-close>بستن</button>
+    </div>
+  </div>
+</div>
+<!-- تأیید نهایی برنامه -->
+<div class="sheet hidden" id="shMedCheck" role="dialog" aria-modal="true" aria-label="تأیید برنامه">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <h2>بررسی نهایی</h2>
+    <div id="mcBody"></div>
+    <div class="stack">
+      <button type="button" class="btn" id="mcOk">بله، درست است؛ ذخیره کن</button>
+      <button type="button" class="btn alt" data-close>برگشت و ویرایش</button>
+    </div>
+  </div>
+</div>
+<!-- تأیید خوردن دارو -->
+<div class="sheet hidden" id="shTake" role="dialog" aria-modal="true" aria-label="تأیید خوردن دارو">
+  <div class="backdrop" data-close></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <h2>تأیید خوردن دارو</h2>
+    <div id="tkBody"></div>
+    <div class="stack">
+      <button type="button" class="btn" id="tkYes">بله، خوردم</button>
+      <button type="button" class="btn alt" data-close>نه</button>
     </div>
   </div>
 </div>
@@ -338,7 +404,6 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
   <div class="panel">
     <div class="grab"></div>
     <h2 id="txTitle">ارسال</h2>
-    <p class="note">کل این متن را کپی کنید و در پیام‌رسان برای او بفرستید.</p>
     <textarea id="txArea" rows="9" readonly></textarea>
     <div class="stack">
       <button type="button" class="btn" id="txCopy">کپی متن</button>
@@ -353,8 +418,7 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
   <div class="panel">
     <div class="grab"></div>
     <h2>دریافت از دیگری</h2>
-    <p class="note">پیامی را که دریافت کرده‌اید اینجا بچسبانید (گزارش دارو یا برنامهٔ دارو).</p>
-    <textarea id="rvIn" rows="4" placeholder="YYR1.… یا YYP1.…"></textarea>
+    <textarea id="rvIn" rows="4" placeholder="پیام دریافتی را اینجا بچسبانید"></textarea>
     <div class="stack"><button type="button" class="btn" id="rvGo">نمایش</button></div>
     <div id="rvOut"></div>
     <div class="stack"><button type="button" class="btn alt" data-close>بستن</button></div>

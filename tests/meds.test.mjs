@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normTime, normalizeMed, normalizeStore, dueOn, dayStatus, streakOf, weekDots, compliance, buildReport, reportDays, reportText,
-  buildProgram, programText, importMeds, encodeCode, decodeCode, sanitizeReport, medAllIds, medMainId, medNagId, isoAddDays, freeN, doseKey } from '../www/js/meds.js';
+  buildProgram, programText, importMeds, encodeCode, decodeCode, sanitizeReport, medAllIds, medMainId, medNagId, medOnceId, isoAddDays, freeN, doseKey, planEvery, planPerDay, planTimes, parseMedPhrase, medActiveOn, normSleep, takeCheck, describePlan, normalizePlan, minGapOf } from '../www/js/meds.js';
 
 const mk = (n, times, created = '2026-12-01', name = 'متفورمین') => ({ id: 100 + n, n, name, dose: '۱ قرص', times, created });
 const take = (log, iso, med, time) => { (log[iso] = log[iso] || {})[doseKey(med.id, time)] = new Date(iso + 'T08:00:00').getTime(); };
@@ -13,7 +13,7 @@ test('دارو بدون نام یا ساعت معتبر نیست؛ ساعت‌ه
   assert.equal(normalizeMed({ name: 'x', times: ['99:99'] }, 1), null);
   assert.deepEqual(normalizeMed({ name: 'x', times: ['20:00', '08:00', '08:00'] }, 1).times, ['08:00', '20:00']);
 });
-test('داده خراب به حالت خالی برمی‌گردد', () => { assert.deepEqual(normalizeStore('خراب', T), { meds: [], log: {}, who: '' }); });
+test('داده خراب به حالت خالی برمی‌گردد', () => { assert.deepEqual(normalizeStore('خراب', T), { meds: [], log: {}, who: '', sleep: { wake: '07:00', sleep: '23:00' } }); });
 
 test('نوبت‌های روز فقط از تاریخ شروع دارو', () => {
   const m = mk(1, ['08:00', '20:00'], '2026-12-05');
@@ -84,3 +84,82 @@ test('متن برنامهٔ دارو هم برای برنامهٔ ساخته‌�
   assert.match(programText(prog), /متفورمین.*۰۸:۰۰/);
   assert.match(programText(decodeCode(encodeCode('P', prog)).data), /متفورمین.*۰۸:۰۰/);
 });
+
+/* ---------- برنامه‌ریز خودکار ---------- */
+test('هر ۸ ساعت: ۰۷، ۱۵، ۲۳ و همه در ساعت بیداری', () => {
+  const r = planEvery(8); assert.deepEqual(r.times, ['07:00', '15:00', '23:00']); assert.equal(r.night.length, 0); assert.equal(r.minGap, 8);
+});
+test('هر ۶ ساعت: چهار نوبت، همه در بیداری، فاصله حداقل ۸۰٪', () => {
+  const r = planEvery(6); assert.equal(r.times.length, 4); assert.equal(r.night.length, 0); assert.ok(r.minGap >= 4.8 - 1e-9);
+});
+test('هر ۱۲ ساعت: ۰۸ و ۲۰', () => assert.deepEqual(planEvery(12).times, ['08:00', '20:00']));
+test('هر ۲۴ ساعت یا بیشتر از ۱۲: یک نوبت صبح', () => { assert.deepEqual(planEvery(16).times, ['08:00']); });
+test('هر ۴ ساعت: چون در ۱۶ ساعت بیداری جا نمی‌شود، فقط یک نوبت شبانه اضافه می‌شود (ناچاری)', () => {
+  const r = planEvery(4); assert.equal(r.times.length, 6); assert.equal(r.night.length, 1); assert.ok(r.minGap >= 3.2 - 1e-9);
+});
+test('فاصله‌ها هرگز کمتر از ۸۰٪ فاصلهٔ خواسته‌شده نیست', () => {
+  for (const h of [2, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 12]) { const r = planEvery(h); assert.ok(r.minGap >= 0.8 * h - 1e-9, 'H=' + h); assert.ok(r.times.length <= 12); }
+});
+test('ساعت خواب و بیداری شخصی رعایت می‌شود', () => {
+  assert.deepEqual(planEvery(8, { wake: '06:00', sleep: '22:00' }).times, ['06:00', '14:00', '22:00']);
+  const r = planEvery(8, { wake: '09:00', sleep: '01:00' }); assert.equal(r.night.length, 0);          // خواب بعد از نیمه‌شب
+});
+test('ورودی نامعتبر ← null', () => { assert.equal(planEvery(1), null); assert.equal(planEvery(0), null); assert.equal(planEvery('x'), null); assert.equal(planPerDay(0), null); assert.equal(planPerDay(13), null); });
+test('پنجرهٔ بیداری نامعقول به پیش‌فرض برمی‌گردد', () => assert.deepEqual(normSleep({ wake: '10:00', sleep: '12:00' }), { wake: '07:00', sleep: '23:00' }));
+test('روزی N بار: فقط ساعت بیداری و مرتب', () => {
+  assert.deepEqual(planPerDay(1).times, ['08:00']); assert.deepEqual(planPerDay(3).times, ['08:00', '14:30', '21:00']);
+  for (let n = 1; n <= 12; n++) assert.equal(planPerDay(n).night.length, 0);
+});
+test('ساعت دلخواه: مرتب و بدون تکرار', () => assert.deepEqual(planTimes({ mode: 'manual' }, null, ['20:00', '08:00', '08:00']).times, ['08:00', '20:00']));
+
+/* ---------- روزهای مصرف ---------- */
+test('روزهای مشخص هفته و یک روز در میان و پایان دوره', () => {
+  const mon = mk(1, ['08:00'], '2026-12-01'); mon.plan = normalizePlan({ mode: 'perday', count: 1, days: [1, 4] });    // دوشنبه و پنجشنبه
+  assert.equal(medActiveOn(mon, '2026-12-07'), true);   // دوشنبه
+  assert.equal(medActiveOn(mon, '2026-12-08'), false);  // سه‌شنبه
+  const alt = mk(2, ['08:00'], '2026-12-01'); alt.plan = normalizePlan({ step: 2 });
+  assert.deepEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-05'].map(d => medActiveOn(alt, d)), [true, false, true, true]);
+  const course = mk(3, ['08:00'], '2026-12-01'); course.end = '2026-12-07';
+  assert.equal(medActiveOn(course, '2026-12-07'), true); assert.equal(medActiveOn(course, '2026-12-08'), false);
+});
+test('روز بدون دارو استریک را نمی‌شکند', () => {
+  const m = mk(1, ['08:00'], '2026-12-01'); m.plan = normalizePlan({ days: [1] });       // فقط دوشنبه‌ها: ۱۲/۰۱ سه‌شنبه
+  const log = {}; take(log, '2026-12-07', m, '08:00');                                    // دوشنبه ۷ام
+  assert.equal(streakOf([m], log, '2026-12-08').current, 1);
+});
+test('پایان دوره: استریک و نوبت‌ها بعد از آخرین روز صفر می‌شوند', () => {
+  const m = mk(1, ['08:00'], '2026-12-01'); m.end = '2026-12-03'; assert.equal(dueOn([m], '2026-12-04').length, 0);
+});
+
+/* ---------- ورودی صوتی ---------- */
+test('«استامینوفن هر هشت ساعت یک بار»', () => {
+  const r = parseMedPhrase('استامینوفن هر هشت ساعت یک بار'); assert.equal(r.name, 'استامینوفن'); assert.deepEqual([r.plan.mode, r.plan.hours], ['every', 8]);
+});
+test('عدد رقمی و فارسی، مقدار دارو و مدت مصرف', () => {
+  const r = parseMedPhrase('آموکسی‌سیلین ۵۰۰ میلی‌گرم هر ۸ ساعت به مدت ۷ روز');
+  assert.equal(r.name, 'آموکسی‌سیلین'); assert.equal(r.dose, '500 میلی‌گرم'); assert.equal(r.plan.hours, 8); assert.equal(r.plan.course, 7);
+});
+test('روزی سه بار، یک روز در میان، هفته‌ای یک بار، روزهای مشخص، صبح و شب', () => {
+  assert.deepEqual([parseMedPhrase('قرص فشار روزی سه بار').plan.mode, parseMedPhrase('قرص فشار روزی سه بار').plan.count], ['perday', 3]);
+  assert.equal(parseMedPhrase('متفورمین هر دو روز یک بار').plan.step, 2);
+  assert.equal(parseMedPhrase('متفورمین یک روز در میان').plan.step, 2);
+  assert.equal(parseMedPhrase('ویتامین دی هفته‌ای یک بار').plan.step, 7);
+  assert.deepEqual(parseMedPhrase('متوترکسات شنبه‌ها و سه‌شنبه‌ها یک قرص').plan.days, [2, 6]);
+  const p = parseMedPhrase('قرص آهن صبح و شب').plan; assert.deepEqual([p.mode, p.times], ['manual', ['08:00', '21:00']]);
+});
+test('جملهٔ بی‌برنامه فقط نام را برمی‌گرداند', () => { const r = parseMedPhrase('ویتامین سی'); assert.equal(r.plan, null); assert.equal(r.name, 'ویتامین سی'); });
+
+/* ---------- تأیید دوباره ---------- */
+test('خوردن زودتر از فاصلهٔ مجاز هشدار می‌دهد', () => {
+  const m = mk(1, ['07:00', '15:00', '23:00']); m.plan = normalizePlan({ mode: 'every', hours: 8 });
+  const log = {}; const now = new Date('2026-12-08T10:00:00').getTime(); (log[T] = {})[doseKey(m.id, '07:00')] = new Date('2026-12-08T07:00:00').getTime();
+  const c = takeCheck(m, log, T, now); assert.equal(c.tooSoon, true); assert.ok(Math.abs(c.since - 3) < 0.01); assert.ok(Math.abs(c.minHours - 6.4) < 1e-9);
+  assert.equal(takeCheck(m, log, T, new Date('2026-12-08T15:00:00').getTime()).tooSoon, false);
+  assert.equal(takeCheck(m, {}, T, now).tooSoon, false);
+});
+test('شناسه‌های اعلان با ۱۲ نوبت و ۹۹ دارو یکتا و زیر ۲^۳۱ هستند', () => {
+  const all = []; for (const n of [1, 2, 50, 99]) all.push(...medAllIds(n));
+  assert.equal(new Set(all).size, all.length); assert.ok(Math.max(...all) < 2147483647);
+  assert.ok(medOnceId(99, 11, 31) < 2147483647 && medMainId(99, 11, 7) < medOnceId(1, 0, 0));
+});
+test('توضیح برنامه', () => { const m = mk(1, ['07:00', '15:00', '23:00']); m.plan = normalizePlan({ mode: 'every', hours: 8, days: [6] }); assert.match(describePlan(m), /هر ۸ ساعت.*شنبه/); });

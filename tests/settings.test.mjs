@@ -16,5 +16,5 @@ test('تم خودکار از تنظیم گوشی پیروی می‌کند', () =
 });
 test('صدای پیش‌فرض گوشی کانال اختصاصی ندارد؛ بقیه دارند', () => {
   assert.equal(channelIdFor('system'), null); assert.equal(channelIdFor('nope'), null);
-  for (const k of Object.keys(SOUNDS)) if (k !== 'system') assert.equal(channelIdFor(k), 'yadyar_snd_' + k);
+  for (const k of Object.keys(SOUNDS)) if (k !== 'system') assert.equal(channelIdFor(k), 'yadyar_snd2_' + k);
 });
