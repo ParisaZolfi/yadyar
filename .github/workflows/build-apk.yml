@@ -74,6 +74,9 @@ jobs:
           package ir.nudgemate.app;
 
           import android.os.Bundle;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebView;
+          import androidx.activity.OnBackPressedCallback;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
@@ -81,6 +84,29 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(BeepMutePlugin.class);
                   super.onCreate(savedInstanceState);
+                  // back button: ask the page first (close sheet / go to main tab); if it declines, default behaviour (exit)
+                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() {
+                          final OnBackPressedCallback self = this;
+                          WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                          if (wv == null) { passThrough(self); return; }
+                          wv.evaluateJavascript(
+                              "(function(){try{return window.__yyBack?window.__yyBack():false}catch(e){return false}})()",
+                              new ValueCallback<String>() {
+                                  @Override
+                                  public void onReceiveValue(String value) {
+                                      if (!"true".equals(value)) passThrough(self);
+                                  }
+                              });
+                      }
+                  });
+              }
+
+              private void passThrough(OnBackPressedCallback cb) {
+                  cb.setEnabled(false);
+                  getOnBackPressedDispatcher().onBackPressed();
+                  cb.setEnabled(true);
               }
           }
           JAVA

@@ -38,7 +38,7 @@ function applySettings(){
   root.dataset.theme = theme;
   root.dataset.font = settings.font;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#14101F' : '#FFF6F1');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#1B2238' : '#FFF6F1');
 }
 if (darkMQ) darkMQ.addEventListener('change', () => { if (settings.theme === 'system') applySettings(); });
 applySettings();
@@ -450,26 +450,17 @@ beepMute(false);
 render();
 
 /* ---------- ناوبری، برگه‌ها و دکمهٔ شناور (فقط ظاهر) ---------- */
-/* ---------- دکمهٔ برگشت گوشی: برگه ← تب‌های دیگر ← (در صفحهٔ اصلی) خروج ----------
-   هر برگه/تقویم/تب بازشده یک مورد در تاریخچهٔ مرورگر می‌گیرد؛ برگشت گوشی همان را برمی‌گرداند. */
+/* ---------- دکمهٔ برگشت گوشی ----------
+   MainActivity (ساخته‌شده در build-apk.yml) هنگام برگشت window.__yyBack() را صدا می‌زند:
+   اگر true برگرداند (برگه/تقویم بسته شد یا به صفحهٔ اصلی رفتیم) برنامه نمی‌بندد؛ در غیر این‌صورت خروج عادی. */
 const nav = (() => {
-  const stack = []; let skip = 0, pending = 0, timer = 0;
-  const flush = () => { timer = 0; if (pending) { skip++; const n = pending; pending = 0; history.go(-n); } };
+  const stack = [];
   const api = {
-    push(e){ stack.push(e); try { history.pushState({ yy: stack.length }, ''); } catch (x) {} },
-    release(key){            // بسته‌شدن با دکمهٔ خود برنامه
-      const i = stack.findIndex(e => e.key === key); if (i < 0) return;
-      if (i === stack.length - 1) { stack.pop(); pending++; if (!timer) timer = setTimeout(flush, 0); }
-      else stack[i].dead = true;
-    },
-    has: key => stack.some(e => e.key === key && !e.dead),
+    push(e){ stack.push(e); },
+    release(key){ const i = stack.findIndex(e => e.key === key); if (i >= 0) stack.splice(i, 1); },
+    back(){ const e = stack.pop(); if (!e) return false; try { e.undo(); } catch (x) {} return true; },
   };
-  window.addEventListener('popstate', () => {
-    if (skip > 0) { skip--; return; }
-    const e = stack.pop(); if (!e) return;
-    if (e.dead) { if (stack.length) history.back(); return; }
-    try { e.undo(); } catch (x) {}
-  });
+  window.__yyBack = () => api.back();
   window.__yyNav = api;
   return api;
 })();
