@@ -2,7 +2,7 @@
 import { faNum as fa, toISO } from './gifts.js';
 import { MAX_TIMES, MAX_MEDS, NAG_MS, MED_NAGS, TOL, DOW_NAMES, dayNumber, isoAddDays, dateLabelISO, normTime, normSleep, normalizeStore, normalizeMed, normalizePlan, planTimes,
   describePlan, medActiveOn, dueOn, takenAt, streakOf, weekDots, compliance, buildReport, reportText, reportDays, buildProgram, programText, importMeds, encodeCode, decodeCode,
-  medMainId, medOnceId, medNagId, medAllIds, freeN, dayState, takeCheck, parseMedPhrase } from './meds.js';
+  medMainId, medOnceId, medNagId, medAllIds, freeN, dayState, takeCheck, parseMedPhrase, buildLogText } from './meds.js';
 
 const DOW_ORDER = [6, 0, 1, 2, 3, 4, 5];                     // شنبه … جمعه
 const DOW_SHORT = { 6: 'ش', 0: 'ی', 1: 'د', 2: 'س', 3: 'چ', 4: 'پ', 5: 'ج' };
@@ -157,7 +157,7 @@ export function initMeds(D){
     $('#medName').value = editing ? editing.name : ''; $('#medDose').value = editing ? editing.dose : '';
     $('#medHours').value = pl.hours || 8; $('#medCount').value = pl.count || (editing ? editing.times.length : 2); $('#medStep').value = pl.step > 1 ? pl.step : 2; $('#medCourse').value = pl.course || '';
     $('#medTimes').innerHTML = (editing ? editing.times : ['08:00']).map(timeRow).join('');
-    $('#medHint').textContent = ''; $('#medDel').classList.toggle('hidden', !editing);
+    $('#medHint').textContent = 'دکمه میکروفون را نگه دارید و صحبت کنید'; $('#medDel').classList.toggle('hidden', !editing);
     syncForm(); openSheet('shMed');
   }
   document.addEventListener('open-med', () => openMed(null));
@@ -234,7 +234,7 @@ export function initMeds(D){
           await S_.removeAllListeners();
           S_.addListener('partialResults', d => { cur = (d.matches || [])[0] || cur; show(); });
           S_.addListener('listeningState', d => { if (d.status === 'stopped' && want) finish(); });
-          btn.classList.add('on'); $('#medHint').textContent = 'در حال گوش دادن… بگویید: «استامینوفن هر هشت ساعت»';
+          btn.classList.add('on'); $('#medHint').textContent = 'در حال گوش دادن…';
           await S_.start({ language: 'fa-IR', partialResults: true, popup: false, maxResults: 1 });
         } catch (e) { want = false; btn.classList.remove('on'); $('#medHint').textContent = 'ضبط انجام نشد.'; }
       } else if (SR) {
@@ -258,19 +258,23 @@ export function initMeds(D){
 
   /* ---------- اشتراک‌گذاری ---------- */
   const who = () => { S.who = $('#mWho').value.trim().slice(0, 30); save(); return S.who; };
-  function openText(title, text){
+  let logDays = 14, textKind = '';
+  const logText = () => buildLogText({ who: S.who, meds: S.meds, log: S.log, todayISO: today(), nowTs: Date.now(), days: logDays });
+  function syncRange(){ document.querySelectorAll('#txRange [data-days]').forEach(b => b.classList.toggle('on', Number(b.dataset.days) === logDays)); }
+  $('#txRange').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (!b) return; logDays = Number(b.dataset.days); syncRange(); $('#txArea').value = logText(); });
+  function openText(title, text, report){
+    textKind = report ? 'report' : 'program'; $('#txRange').classList.toggle('hidden', !report); if (report) syncRange();
     $('#txTitle').textContent = title; $('#txArea').value = text; $('#txShare').classList.toggle('hidden', !navigator.share); openSheet('shText');
     setTimeout(() => { try { $('#txArea').focus(); $('#txArea').select(); } catch (e) {} }, 250);
   }
   $('#mSendReport').addEventListener('click', () => {
     if (!S.meds.length) return toast('اول دارو اضافه کنید.');
-    const rep = buildReport(who(), S.meds, S.log, today());
-    openText('گزارش برای پشتیبان', reportText(rep) + '\n\nکد گزارش برای اپ یادیار (کل متن را بفرستید):\n' + encodeCode('R', rep));
+    who(); openText('گزارش مصرف دارو', logText(), true);
   });
   $('#mSendProg').addEventListener('click', () => {
     if (!S.meds.length) return toast('اول دارو اضافه کنید.');
     const prog = buildProgram(who(), S.meds);
-    openText('برنامهٔ دارو برای دیگری', programText(prog) + '\n\nبرای ثبت در یادیار: تب «دارو» ← «دریافت کد» و این کد را بچسبانید:\n' + encodeCode('P', prog));
+    openText('برنامهٔ دارو برای دیگری', programText(prog) + '\n\nبرای ثبت در یادیار: تب «دارو» ← «ثبت برنامهٔ دارویی دریافتی» ← کل این پیام را بچسبانید:\n' + encodeCode('P', prog));
   });
   $('#txCopy').addEventListener('click', async () => {
     const ta = $('#txArea');
@@ -297,7 +301,7 @@ export function initMeds(D){
   $('#mRecv').addEventListener('click', () => { $('#rvIn').value = ''; $('#rvOut').innerHTML = ''; rvCurrent = null; openSheet('shRecv'); });
   $('#rvGo').addEventListener('click', () => {
     const r = decodeCode($('#rvIn').value);
-    if (!r) return toast('کد معتبری پیدا نشد. کل پیام را بچسبانید.');
+    if (!r) return toast('برنامهٔ معتبری در پیام پیدا نشد. کل پیام را بچسبانید.');
     if (r.kind === 'R') { reports = [r.data, ...reports.filter(x => x.w !== r.data.w)].slice(0, 10); put(RK, reports); showReport(r.data); render(); }
     else showProgram(r.data);
   });

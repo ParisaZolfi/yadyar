@@ -333,3 +333,35 @@ export function parseMedPhrase(raw){
   else if (f.course) plan = { mode: 'perday', count: 1, days: [], step: 1, course: f.course };
   return { name: clip(name), dose: clip(dose, 40), plan };
 }
+
+/* ======================= گزارش متنی خوانا (برای پیام‌رسان یا پزشک) ======================= */
+export function dateLabelFull(iso, withYear = true){
+  if (!ISO.test(iso || '')) return '';
+  const [jy, jm, jd] = g_to_j(+iso.slice(0, 4), +iso.slice(5, 7), +iso.slice(8, 10));
+  return DOW[weekdayOf(iso)] + ' ' + faNum(jd) + ' ' + MONTHS[jm - 1] + (withYear ? ' ' + faNum(jy) : '');
+}
+const atMs = (iso, t) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), +t.slice(0, 2), +t.slice(3, 5)).getTime();
+export function buildLogText({ who, meds, log, todayISO, nowTs, days = 14 }){
+  const L = [];
+  L.push('گزارش مصرف دارو — ' + (clip(who, 30) || 'بدون نام'));
+  L.push('تاریخ گزارش: ' + dateLabelFull(todayISO) + ' ساعت ' + faNum(hm(nowTs)));
+  L.push('', 'داروها:');
+  for (const m of meds) L.push('• ' + m.name + (m.dose ? ' (' + m.dose + ')' : '') + ' — ' + (describePlan(m) || 'هر روز') + ' — ساعت ' + m.times.map(faNum).join('، '));
+  const st = streakOf(meds, log, todayISO), c = compliance(meds, log, todayISO, 7);
+  L.push('', '🔥 پایبندی پیاپی: ' + faNum(st.current) + ' روز (بهترین: ' + faNum(st.best) + ')' + (c == null ? '' : ' · ۷ روز اخیر: ' + faNum(c) + '٪'));
+  const rows = []; let due = 0, taken = 0;
+  for (let i = 0; i < days; i++) {
+    const iso = isoAddDays(todayISO, -i), d = dueOn(meds, iso); if (!d.length) continue;
+    const items = d.map(x => { const ts = takenAt(log, iso, x.key); return { ...x, ts, pending: !ts && atMs(iso, x.time) > nowTs }; });
+    const t = items.filter(x => x.ts).length, p = items.filter(x => x.pending).length;
+    due += items.length - p; taken += t;
+    const sym = t === items.length ? '✓' : t + p === items.length ? '⏳' : '✗';
+    const byMed = new Map();
+    for (const x of items) { if (!byMed.has(x.medId)) byMed.set(x.medId, { name: x.name, tokens: [] }); byMed.get(x.medId).tokens.push(x.ts ? '✓' + faNum(hm(x.ts)) : (x.pending ? '⏳' : '✗') + faNum(x.time)); }
+    rows.push(sym + ' ' + dateLabelFull(iso, false) + (i === 0 ? ' (امروز)' : '') + ' — ' + faNum(t) + ' از ' + faNum(items.length));
+    for (const g of byMed.values()) rows.push('    ' + g.name + ': ' + g.tokens.join('  '));
+  }
+  L.push(due ? 'جمع ' + faNum(days) + ' روز اخیر: ' + faNum(taken) + ' از ' + faNum(due) + ' نوبت (' + faNum(Math.round(taken * 100 / due)) + '٪)' : 'در این بازه نوبتی ثبت نشده است.');
+  if (rows.length) L.push('', ...rows, '', '✓ ساعت خوردن · ✗ نخورده (ساعت برنامه) · ⏳ هنوز وقتش نرسیده');
+  return L.join('\n');
+}

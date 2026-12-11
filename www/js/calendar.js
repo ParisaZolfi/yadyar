@@ -30,7 +30,8 @@ export function openCalendar({ jy, jm, jd, min = null, max = null, onPick }){
   const mSel = overlay.querySelector('.cal-m'), ySel = overlay.querySelector('.cal-y'), grid = overlay.querySelector('.cal-grid');
   for (let i = minY; i <= maxY; i++) ySel.insertAdjacentHTML('beforeend', `<option value="${i}">${faNum(i)}</option>`);
 
-  const close = () => overlay.remove();
+  const nav = window.__yyNav;
+  const close = () => { overlay.remove(); if (nav) nav.release(close); };
   const inRange = (yy, mm, dd) => (!min || cmp([yy, mm, dd], min) >= 0) && (!max || cmp([yy, mm, dd], max) <= 0);
 
   function draw(){
@@ -69,5 +70,6 @@ export function openCalendar({ jy, jm, jd, min = null, max = null, onPick }){
   mSel.addEventListener('change', () => { m = Number(mSel.value); draw(); });
   ySel.addEventListener('change', () => { y = Number(ySel.value); draw(); });
   draw();
+  if (nav) nav.push({ undo: () => overlay.remove(), key: close });
   return close;
 }

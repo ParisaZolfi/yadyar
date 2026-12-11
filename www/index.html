@@ -109,13 +109,13 @@ input:focus,select:focus{border-color:var(--ink)}
 
 /* ضبط صدا */
 .rec{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;display:flex;flex-direction:column;align-items:center;gap:8px;margin:12px 0 4px}
-#mic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;
+#mic,#medMic{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;
  width:104px;height:104px;border-radius:50%;border:0;background:linear-gradient(145deg,#F77C63,#E4503A);color:#fff;cursor:pointer;
  display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 10px 24px rgba(233,87,63,.38)}
-#mic svg{width:50px;height:50px;pointer-events:none}
-#mic.on{background:linear-gradient(145deg,#3B2790,#26106B);animation:pulse 1.2s infinite}
+#mic svg,#medMic svg{width:50px;height:50px;pointer-events:none}
+#mic.on,#medMic.on{background:linear-gradient(145deg,#3B2790,#26106B);animation:pulse 1.2s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(233,87,63,.6)}100%{box-shadow:0 0 0 26px rgba(233,87,63,0)}}
-@media (prefers-reduced-motion:reduce){#mic.on{animation:none}.sheet .panel{animation:none}}
+@media (prefers-reduced-motion:reduce){#mic.on,#medMic.on{animation:none}.sheet .panel{animation:none}}
 #hint{color:var(--mute);font-size:.88rem;text-align:center;min-height:1.6em;padding:0 8px}
 
 /* تقویم */
@@ -154,9 +154,7 @@ html[data-theme="dark"] .mi-d{display:inline-block}
 .tabs button.on .tabimg{opacity:1}
 .mi-lg{width:52px;height:52px;object-fit:contain;flex:none;background:rgba(255,255,255,.9);border-radius:14px;padding:4px}
 html[data-theme="dark"] .mi-lg{background:rgba(20,16,31,.55)}
-.medmic{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:14px;margin:6px 0 4px;font:inherit;font-weight:700;background:linear-gradient(145deg,#F77C63,#E4503A);color:#fff;cursor:pointer;touch-action:none;user-select:none}
-.medmic.on{outline:3px solid var(--accent-d);transform:scale(.98)}
-#medHint{min-height:1.4em;font-size:.85rem;color:var(--mute);text-align:center;margin-bottom:6px}
+#medHint{min-height:1.4em;font-size:.85rem;color:var(--mute);text-align:center}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .chips button{flex:1;min-width:38px;padding:9px 0;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;cursor:pointer}
 .chips button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:700}
@@ -176,6 +174,7 @@ ul.chk{list-style:none;margin:6px 0;padding:0}ul.chk li{padding:4px 0}ul.chk li.
 .item .x{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer;flex:none}
 .stack{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .trow{display:flex;gap:8px;margin-bottom:8px}.trow input{flex:1}
+#txArea{direction:rtl;text-align:right;font-size:.88rem;line-height:1.8}
 textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;resize:vertical;direction:ltr;text-align:left}
 .rep h3{margin:6px 0 0}.rep .muted{color:var(--mute);font-size:.85rem}
 .rday{margin-top:10px}.rday ul{list-style:none;margin:4px 0 0;padding:0}
@@ -207,13 +206,13 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
     <h3 class="sec">داروهای من</h3>
     <ul id="mList"></ul>
     <div class="card">
-      <h3>پشتیبان</h3>
-      <label for="mWho">نام شما (در گزارش دیده می‌شود)</label>
+      <h3>گزارش</h3>
+      <label for="mWho">نام شما (بالای گزارش نوشته می‌شود)</label>
       <input id="mWho" maxlength="30" placeholder="مثلاً: مادربزرگ">
       <div class="stack">
-        <button type="button" class="btn" id="mSendReport">ارسال گزارش به پشتیبان</button>
-        <button type="button" class="btn alt" id="mSendProg">ارسال برنامهٔ دارو به دیگری</button>
-        <button type="button" class="btn alt" id="mRecv">دریافت کد از دیگری</button>
+        <button type="button" class="btn" id="mSendReport">ارسال گزارش</button>
+        <button type="button" class="btn alt" id="mSendProg">ارسال برنامهٔ دارو برای دیگری</button>
+        <button type="button" class="btn alt" id="mRecv">ثبت برنامهٔ دارویی دریافتی</button>
       </div>
     </div>
     <h3 class="sec hidden" id="mRepHead">گزارش‌های دریافتی</h3>
@@ -266,9 +265,9 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
 <button id="fab" aria-label="یادآور جدید با صدا"></button>
 
 <nav class="tabs" aria-label="بخش‌ها">
-  <button type="button" class="on" data-tab="rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg>یادآورها</button>
+  <button type="button" class="on" data-tab="rem"><img class="mi mi-l tabimg" src="icons/reminder-light.png" alt=""><img class="mi mi-d tabimg" src="icons/reminder-dark.png" alt="">یادآورها</button>
   <button type="button" data-tab="med"><img class="mi mi-l tabimg" src="icons/med-light.png" alt=""><img class="mi mi-d tabimg" src="icons/med-dark.png" alt="">دارو</button>
-  <button type="button" data-tab="gift"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-3 0-5-1-5-3s3-3 5 0c2-3 5-2 5 0s-2 3-5 3"/></svg>کادوها</button>
+  <button type="button" data-tab="gift"><img class="mi mi-l tabimg" src="icons/gift-light.png" alt=""><img class="mi mi-d tabimg" src="icons/gift-dark.png" alt="">کادوها</button>
   <button type="button" data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>تنظیمات</button>
 </nav>
 <div id="toast" role="status"></div>
@@ -350,8 +349,10 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
   <div class="panel">
     <div class="grab"></div>
     <h2 id="medTitle">داروی جدید</h2>
-    <button type="button" class="medmic" id="medMic" aria-label="ضبط صدا با نگه داشتن دکمه">🎤 نگه دارید و بگویید: «استامینوفن هر هشت ساعت»</button>
-    <div id="medHint" aria-live="polite"></div>
+    <div class="rec">
+      <button type="button" id="medMic" aria-label="ضبط صدا با نگه داشتن دکمه"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button>
+      <div id="medHint" aria-live="polite"></div>
+    </div>
     <label for="medName">نام دارو</label><input id="medName" maxlength="60" placeholder="مثلاً: استامینوفن">
     <label for="medDose">مقدار (اختیاری)</label><input id="medDose" maxlength="40" placeholder="مثلاً: ۱ قرص">
     <label>نحوهٔ مصرف</label>
@@ -404,7 +405,8 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
   <div class="panel">
     <div class="grab"></div>
     <h2 id="txTitle">ارسال</h2>
-    <textarea id="txArea" rows="9" readonly></textarea>
+    <div class="kind hidden" id="txRange"><button type="button" data-days="7">۷ روز</button><button type="button" data-days="14">۱۴ روز</button><button type="button" data-days="30">۳۰ روز</button></div>
+    <textarea id="txArea" rows="12" readonly></textarea>
     <div class="stack">
       <button type="button" class="btn" id="txCopy">کپی متن</button>
       <button type="button" class="btn alt hidden" id="txShare">ارسال با برنامه‌های دیگر</button>
@@ -417,9 +419,9 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
   <div class="backdrop" data-close></div>
   <div class="panel">
     <div class="grab"></div>
-    <h2>دریافت از دیگری</h2>
+    <h2>ثبت برنامهٔ دارو</h2>
     <textarea id="rvIn" rows="4" placeholder="پیام دریافتی را اینجا بچسبانید"></textarea>
-    <div class="stack"><button type="button" class="btn" id="rvGo">نمایش</button></div>
+    <div class="stack"><button type="button" class="btn" id="rvGo">نمایش برنامه</button></div>
     <div id="rvOut"></div>
     <div class="stack"><button type="button" class="btn alt" data-close>بستن</button></div>
   </div>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normTime, normalizeMed, normalizeStore, dueOn, dayStatus, streakOf, weekDots, compliance, buildReport, reportDays, reportText,
-  buildProgram, programText, importMeds, encodeCode, decodeCode, sanitizeReport, medAllIds, medMainId, medNagId, medOnceId, isoAddDays, freeN, doseKey, planEvery, planPerDay, planTimes, parseMedPhrase, medActiveOn, normSleep, takeCheck, describePlan, normalizePlan, minGapOf } from '../www/js/meds.js';
+  buildProgram, programText, importMeds, encodeCode, decodeCode, sanitizeReport, medAllIds, medMainId, medNagId, medOnceId, isoAddDays, freeN, doseKey, buildLogText, dateLabelFull, planEvery, planPerDay, planTimes, parseMedPhrase, medActiveOn, normSleep, takeCheck, describePlan, normalizePlan, minGapOf } from '../www/js/meds.js';
 
 const mk = (n, times, created = '2026-12-01', name = 'متفورمین') => ({ id: 100 + n, n, name, dose: '۱ قرص', times, created });
 const take = (log, iso, med, time) => { (log[iso] = log[iso] || {})[doseKey(med.id, time)] = new Date(iso + 'T08:00:00').getTime(); };
@@ -163,3 +163,25 @@ test('شناسه‌های اعلان با ۱۲ نوبت و ۹۹ دارو یکت�
   assert.ok(medOnceId(99, 11, 31) < 2147483647 && medMainId(99, 11, 7) < medOnceId(1, 0, 0));
 });
 test('توضیح برنامه', () => { const m = mk(1, ['07:00', '15:00', '23:00']); m.plan = normalizePlan({ mode: 'every', hours: 8, days: [6] }); assert.match(describePlan(m), /هر ۸ ساعت.*شنبه/); });
+
+/* ---------- گزارش متنی خوانا ---------- */
+test('گزارش متنی: امروز، نخورده‌ها، منتظرها و جمع‌ها', () => {
+  const m = mk(1, ['07:00', '15:00', '23:00'], '2026-12-06', 'استامینوفن'); m.plan = normalizePlan({ mode: 'every', hours: 8 });
+  const log = {};
+  for (const d of ['2026-12-06', '2026-12-07']) for (const tm of ['07:00', '15:00', '23:00']) take(log, d, m, tm);
+  delete log['2026-12-07'][doseKey(m.id, '15:00')];                                   // ۷ام یک نوبت جا افتاده
+  (log[T] = {})[doseKey(m.id, '07:00')] = new Date('2026-12-08T07:20:00').getTime();   // امروز فقط صبح خورده
+  const txt = buildLogText({ who: 'مادربزرگ', meds: [m], log, todayISO: T, nowTs: new Date('2026-12-08T10:00:00').getTime(), days: 7 });
+  assert.match(txt, /گزارش مصرف دارو — مادربزرگ/);
+  assert.match(txt, /هر ۸ ساعت/);
+  assert.match(txt, /⏳ .*\(امروز\) — ۱ از ۳/);              // امروز: صبح خورده، دو نوبت هنوز نرسیده
+  assert.match(txt, /✓۰۷:۲۰  ⏳۱۵:۰۰  ⏳۲۳:۰۰/);
+  assert.match(txt, /✗ .*— ۲ از ۳/);                           // ۷ام ناقص
+  assert.match(txt, /✗۱۵:۰۰/);
+  assert.match(txt, /✓ .*— ۳ از ۳/);                           // ۶ام کامل
+  assert.match(txt, /جمع ۷ روز اخیر: ۶ از ۷ نوبت/);            // خورده: ۳+۲+۱ از سررسیدشده: ۳+۳+۱ (نوبت‌های هنوز نرسیدهٔ امروز حساب نمی‌شوند)
+});
+test('گزارش بدون دارو یا بدون نوبت خطا نمی‌دهد', () => {
+  assert.match(buildLogText({ who: '', meds: [], log: {}, todayISO: T, nowTs: Date.now(), days: 7 }), /بدون نام/);
+  assert.match(dateLabelFull('2026-12-08'), /سه‌شنبه ۱۷ آذر ۱۴۰۵/);
+});

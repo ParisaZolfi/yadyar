@@ -450,15 +450,50 @@ beepMute(false);
 render();
 
 /* ---------- ناوبری، برگه‌ها و دکمهٔ شناور (فقط ظاهر) ---------- */
-function openSheet(id){ $('#' + id).classList.remove('hidden'); document.body.classList.add('noscroll'); }
-function closeSheet(id){
+/* ---------- دکمهٔ برگشت گوشی: برگه ← تب‌های دیگر ← (در صفحهٔ اصلی) خروج ----------
+   هر برگه/تقویم/تب بازشده یک مورد در تاریخچهٔ مرورگر می‌گیرد؛ برگشت گوشی همان را برمی‌گرداند. */
+const nav = (() => {
+  const stack = []; let skip = 0, pending = 0, timer = 0;
+  const flush = () => { timer = 0; if (pending) { skip++; const n = pending; pending = 0; history.go(-n); } };
+  const api = {
+    push(e){ stack.push(e); try { history.pushState({ yy: stack.length }, ''); } catch (x) {} },
+    release(key){            // بسته‌شدن با دکمهٔ خود برنامه
+      const i = stack.findIndex(e => e.key === key); if (i < 0) return;
+      if (i === stack.length - 1) { stack.pop(); pending++; if (!timer) timer = setTimeout(flush, 0); }
+      else stack[i].dead = true;
+    },
+    has: key => stack.some(e => e.key === key && !e.dead),
+  };
+  window.addEventListener('popstate', () => {
+    if (skip > 0) { skip--; return; }
+    const e = stack.pop(); if (!e) return;
+    if (e.dead) { if (stack.length) history.back(); return; }
+    try { e.undo(); } catch (x) {}
+  });
+  window.__yyNav = api;
+  return api;
+})();
+function hideSheet(id){
   $('#' + id).classList.add('hidden');
   if (!document.querySelector('.sheet:not(.hidden)')) document.body.classList.remove('noscroll');
+}
+function openSheet(id){
+  const wasOpen = !$('#' + id).classList.contains('hidden');
+  $('#' + id).classList.remove('hidden'); document.body.classList.add('noscroll');
+  if (!wasOpen) nav.push({ key: 'sheet:' + id, undo: () => hideSheet(id) });
+}
+function closeSheet(id){
+  if ($('#' + id).classList.contains('hidden')) return;
+  hideSheet(id); nav.release('sheet:' + id);
 }
 (function(){
   const ICON_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   let tab = 'rem';
-  function showTab(t){
+  function showTab(t, fromBack){
+    if (!fromBack && t !== tab) {                       // تب‌های غیر از «یادآورها» یک مورد در تاریخچه می‌گیرند
+      if (t === 'rem') nav.release('tab');
+      else if (tab === 'rem') nav.push({ key: 'tab', undo: () => showTab('rem', true) });
+    }
     tab = t;
     for (const k of ['rem', 'med', 'gift', 'set']) $('#pg-' + k).classList.toggle('active', k === t);
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
