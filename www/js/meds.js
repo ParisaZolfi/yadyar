@@ -62,7 +62,8 @@ export function normalizeMed(raw, fallbackN){
   const n = Number.isInteger(raw.n) && raw.n >= 1 && raw.n <= MAX_MEDS ? raw.n : fallbackN;
   if (!name || !times.length || !n) return null;
   return { id: Number(raw.id) || Date.now(), n, name, dose: clip(raw.dose, 40), times, created: ISO.test(raw.created || '') ? raw.created : '1970-01-01',
-    plan: normalizePlan(raw.plan), end: ISO.test(raw.end || '') ? raw.end : null };
+    plan: normalizePlan(raw.plan), end: ISO.test(raw.end || '') ? raw.end : null,
+    since: Number(raw.since) > 0 ? Number(raw.since) : (Number(raw.id) > 1e12 ? Number(raw.id) : 0) };
 }
 export function normalizeStore(raw, todayISO){
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -87,9 +88,11 @@ export function medActiveOn(m, iso){
   if (pl.step > 1 && (dayNumber(iso) - dayNumber(m.created)) % pl.step !== 0) return false;
   return true;
 }
+// نوبتی که ساعتش قبل از لحظهٔ ثبت/تغییر برنامهٔ دارو بوده (همان روز) سررسید حساب نمی‌شود
+export const slotCounts = (m, iso, tm) => medActiveOn(m, iso) && !(m.since && atMs(iso, tm) < Math.floor(m.since / 60000) * 60000);
 export function dueOn(meds, iso){
   const out = [];
-  for (const m of meds) if (medActiveOn(m, iso)) for (const t of m.times) out.push({ medId: m.id, n: m.n, name: m.name, dose: m.dose, time: t, key: doseKey(m.id, t) });
+  for (const m of meds) if (medActiveOn(m, iso)) for (const t of m.times) if (slotCounts(m, iso, t)) out.push({ medId: m.id, n: m.n, name: m.name, dose: m.dose, time: t, key: doseKey(m.id, t) });
   return out.sort((a, b) => a.time.localeCompare(b.time) || a.name.localeCompare(b.name));
 }
 export const takenAt = (log, iso, key) => (log && log[iso] && log[iso][key]) || 0;
@@ -164,16 +167,16 @@ export function reportText(rep){
     '۷ روز اخیر: ' + dots.join(' '),
     today ? 'امروز: ' + faNum(today.taken) + ' از ' + faNum(today.due) + ' نوبت خورده شده' : ''].filter(Boolean).join('\n');
 }
-export const buildProgram = (who, meds) => ({ v: 1, w: clip(who, 30) || 'یک کاربر یادیار', m: meds.map(m => ({ n: m.name, d: m.dose, t: m.times, w: (m.plan && m.plan.days) || [], s: (m.plan && m.plan.step) || 1, e: m.end || '' })) });
+export const buildProgram = (who, meds, to) => ({ v: 1, w: clip(who, 30) || 'یک کاربر یادیار', r: clip(to, 30), m: meds.map(m => ({ n: m.name, d: m.dose, t: m.times, w: (m.plan && m.plan.days) || [], s: (m.plan && m.plan.step) || 1, e: m.end || '' })) });
 export function sanitizeProgram(p){
   if (!p || typeof p !== 'object' || p.v !== 1 || !Array.isArray(p.m)) return null;
   const m = [];
   for (const x of p.m.slice(0, 30)) { const c = x && normalizeMed({ name: x.n, dose: x.d, times: x.t, plan: { mode: 'manual', days: x.w, step: x.s }, end: x.e }, 1); if (c) m.push({ name: c.name, dose: c.dose, times: c.times, days: c.plan.days, step: c.plan.step, end: c.end }); }
-  return m.length ? { v: 1, w: clip(p.w, 30) || 'بدون نام', m } : null;
+  return m.length ? { v: 1, w: clip(p.w, 30) || 'بدون نام', r: clip(p.r, 30), m } : null;
 }
 export function programText(p){
   // هم شکل فشردهٔ buildProgram ({n,d,t}) و هم شکل اعتبارسنجی‌شده ({name,dose,times}) را می‌پذیرد
-  return ['برنامهٔ دارویی از طرف ' + p.w + ':', ...p.m.map(x => { const name = x.name || x.n, dose = x.dose != null ? x.dose : x.d, times = x.times || x.t || [];
+  return ['برنامهٔ دارویی' + (p.r ? ' برای ' + p.r : '') + ' از طرف ' + p.w + ':', ...p.m.map(x => { const name = x.name || x.n, dose = x.dose != null ? x.dose : x.d, times = x.times || x.t || [];
     return '• ' + name + (dose ? ' (' + dose + ')' : '') + ' — ساعت ' + times.map(faNum).join('، '); })].join('\n');
 }
 export function importMeds(meds, prog, todayISO){
@@ -181,7 +184,7 @@ export function importMeds(meds, prog, todayISO){
   for (const x of prog.m) {
     if (out.some(m => m.name === x.name && m.dose === x.dose && m.times.join() === x.times.join())) continue;   // تکراری
     const n = freeN(out); if (!n) break;
-    out.push({ id: Date.now() + i++, n, name: x.name, dose: x.dose, times: x.times, created: todayISO, plan: normalizePlan({ mode: 'manual', days: x.days, step: x.step }), end: x.end && x.end >= todayISO ? x.end : null }); added++;
+    out.push({ id: Date.now() + i++, since: Date.now(), n, name: x.name, dose: x.dose, times: x.times, created: todayISO, plan: normalizePlan({ mode: 'manual', days: x.days, step: x.step }), end: x.end && x.end >= todayISO ? x.end : null }); added++;
   }
   return { meds: out, added };
 }

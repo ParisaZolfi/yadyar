@@ -1,6 +1,6 @@
 import { g_to_j, j_to_g } from './jalali.js';
 import { normDigits, normText, parseWhen, parseTimeOnly } from './parse-time.js';
-import { BASE_YEAR, MONTHS, DEFAULT_USD_POINTS, faNum as fa, money, both, parseAmount, parseNumber, mergePoints, usdOn, toISO, valueToday, netOf } from './gifts.js';
+import { BASE_YEAR, MONTHS, DEFAULT_USD_POINTS, faNum as fa, money, both, parseAmount, parseNumber, mergePoints, usdOn, toISO, valueToday, netOf, brief } from './gifts.js';
 import { fetchRemoteRates } from './rates.js';
 import { RATES_URL, ratesUrlConfigured } from './config.js';
 import { openCalendar } from './calendar.js';
@@ -33,10 +33,12 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); 
 const SET_KEY = 'yadyar.settings.v1';
 let settings = (() => { try { return normalizeSettings(JSON.parse(localStorage.getItem(SET_KEY))); } catch (e) { return normalizeSettings(null); } })();
 const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} };
 function applySettings(){
   const root = document.documentElement, theme = resolveTheme(settings.theme, !!(darkMQ && darkMQ.matches));
   root.dataset.theme = theme;
   root.dataset.font = settings.font;
+  root.dataset.elder = settings.elder ? '1' : '0';
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'dark' ? '#1B2238' : '#FFF6F1');
 }
@@ -44,20 +46,25 @@ if (darkMQ) darkMQ.addEventListener('change', () => { if (settings.theme === 'sy
 applySettings();
 
 // کانال اعلان برای صدای انتخابی؛ اگر «پیش‌فرض گوشی» باشد یا ساخت کانال شکست بخورد، رفتار قبلی (بدون کانال) حفظ می‌شود
+const NOTIF_ICON = { smallIcon: 'ic_stat_yadyar', largeIcon: 'ic_large_yadyar', iconColor: '#E9573F' };
+const addressName = () => settings.name ? settings.name + '، ' : '';
+const notifTitle = () => '⏳ ' + addressName() + 'یادآور یادیار';
 const channelsMade = new Set();
 let lastSoundError = '';
 const rawName = f => f.replace(/\.[A-Za-z0-9]+$/, '');          // اندروید نام فایل را بدون پسوند می‌خواهد
 async function soundChannel(){
   const id = channelIdFor(settings.sound);
   if (!id || !NATIVE || !LN) return null;
-  const res = rawName(SOUNDS[settings.sound].file);
+  const file = SOUNDS[settings.sound].file, res = file ? rawName(file) : null;
   try {
     if (!channelsMade.has(id)) {
-      await LN.createChannel({ id, name: 'یادآورها — ' + SOUNDS[settings.sound].label, description: 'صدای ' + SOUNDS[settings.sound].label, importance: 5, visibility: 1, sound: res, vibration: true, lights: true });
+      const opts = { id, name: 'یادآورها — ' + SOUNDS[settings.sound].label, description: 'صدای ' + SOUNDS[settings.sound].label, importance: 5, visibility: 1, vibration: true, lights: true };
+      if (res) opts.sound = res;                         // «پیش‌فرض گوشی» = بدون صدای سفارشی
+      await LN.createChannel(opts);
       channelsMade.add(id);
     }
     lastSoundError = '';
-    return { channelId: id, sound: res };
+    return { ...NOTIF_ICON, channelId: id, ...(res ? { sound: res } : {}) };
   } catch (e) { lastSoundError = (e && e.message) || String(e); return null; }
 }
 
@@ -358,7 +365,7 @@ async function fire(it){
       await LN.schedule({
         notifications: [{
           id: nid(it.id) + Math.floor(Math.random()*1000), 
-          title: 'یادآور یاد‌یار', 
+          title: notifTitle(), 
           body: it.title,
           schedule: { at: new Date(Date.now() + 1000) },
           ...(ch || {})
@@ -411,7 +418,7 @@ async function nativeSchedule(it, noNag){
 
     const list = [{
       id: nid(it.id), 
-      title: 'یادآور یاد‌یار', 
+      title: notifTitle(), 
       body: it.title, 
       schedule,
       ...ch
@@ -420,7 +427,7 @@ async function nativeSchedule(it, noNag){
       for (let k = 1; k <= NAG_COUNT; k++) {
         list.push({
           id: nagId(it.id, k),
-          title: 'یادآور یاد‌یار',
+          title: notifTitle(),
           body: it.title,
           schedule: { at: new Date(it.ts + k * NAG_MS), allowWhileIdle: true },
           ...ch
@@ -561,14 +568,14 @@ function closeSheet(id){
     }).join('') || '<li class="empty">هنوز کادویی ثبت نشده.<br>برای شروع دکمهٔ + را بزنید.</li>';
     const box = $('#gTotals');
     if (!list.length) { box.classList.add('hidden'); return; }
-    const line = (label, t) => t.n ? `<div>${label} (${fa(t.n)} مورد)<br>ثبت‌شده: <b>${both(t.a)}</b><br>ارزش امروز: <b>${both(t.u)}</b></div>` : '';
-    const dirText = { in: 'در مجموع بیشتر کادو گرفته‌اید', out: 'در مجموع بیشتر کادو داده‌اید', even: 'کادوهای گرفته‌شده و داده‌شده برابرند' };
+    const dirText = { in: 'بیشتر گرفته‌اید', out: 'بیشتر داده‌اید', even: 'برابر' };
+    const row = (label, t) => t.n ? `<div class="sumrow"><span>${label} (${fa(t.n)})</span><b>${brief(t.u)}</b></div>` : '';
     let net = '';
     if (tot.in.n && tot.out.n) {
-      const a = netOf(tot.in.a, tot.out.a), u = netOf(tot.in.u, tot.out.u);
-      net = `<div class="net"><span class="nl">جمع خالص (گرفته‌ام − داده‌ام) · ${dirText[u.dir]}</span>ثبت‌شده: <b>${both(a.value)}</b>${a.dir === 'out' ? ' (به‌نفع طرف مقابل)' : ''}<br>ارزش امروز: <b>${both(u.value)}</b>${u.dir === 'out' ? ' (به‌نفع طرف مقابل)' : ''}</div>`;
+      const u = netOf(tot.in.u, tot.out.u);
+      net = `<div class="sumrow net"><span>خالص · ${dirText[u.dir]}</span><b>${u.dir === 'in' ? '+' : u.dir === 'out' ? '−' : ''}${brief(u.value)}</b></div>`;
     }
-    box.innerHTML = [line('جمع کادوهای گرفته‌ام', tot.in), line('جمع کادوهای داده‌ام', tot.out), net].filter(Boolean).join('<hr>');
+    box.innerHTML = row('گرفته‌ام', tot.in) + row('داده‌ام', tot.out) + net + '<span class="cap">به ارزش امروز</span>';
     box.classList.remove('hidden');
   }
 
@@ -622,13 +629,15 @@ function closeSheet(id){
 
 /* ---------- رابط تنظیمات: حالت نمایش، فونت، صدای اعلان ---------- */
 (function(){ try {
-  const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} };
   const sel = $('#soundSel');
   sel.innerHTML = Object.keys(SOUNDS).map(k => `<option value="${k}">${SOUNDS[k].label}</option>`).join('');
   function sync(){
     document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === settings.theme));
     document.querySelectorAll('[data-font-set]').forEach(b => b.classList.toggle('on', b.dataset.fontSet === settings.font));
     sel.value = settings.sound;
+    $('#elderToggle').checked = settings.elder;
+    if (document.activeElement !== $('#profName')) $('#profName').value = settings.name;
+    if (document.activeElement !== $('#mWho')) $('#mWho').value = settings.name;
     $('#soundPlay').disabled = !SOUNDS[settings.sound].file;
   }
   $('#themeSel').addEventListener('click', e => { const b = e.target.closest('[data-theme-set]'); if (!b) return; settings = normalizeSettings({ ...settings, theme: b.dataset.themeSet }); saveSettings(); applySettings(); sync(); });
@@ -637,6 +646,17 @@ function closeSheet(id){
   $('#soundPlay').addEventListener('click', () => {
     const f = SOUNDS[settings.sound].file; if (!f) return;
     try { new Audio('sounds/' + f).play().catch(() => toast('پخش نمونه ممکن نشد.')); } catch (e) { toast('پخش نمونه ممکن نشد.'); }
+  });
+  window.__yySetName = v => { settings = normalizeSettings({ ...settings, name: v }); saveSettings(); sync(); document.dispatchEvent(new Event('elder-changed')); };
+  const fromInput = e => { window.__yySetName(e.target.value); };
+  $('#profName').addEventListener('input', fromInput); $('#mWho').addEventListener('input', fromInput);
+  $('#elderToggle').addEventListener('change', e => {
+    if (e.target.checked && !confirm('برنامه به حالت ساده برای سالمند تبدیل می‌شود. برای برگشت، پایین صفحه «خروج از حالت سالمند» را بزنید.')) { e.target.checked = false; return; }
+    settings = normalizeSettings({ ...settings, elder: e.target.checked }); saveSettings(); applySettings(); sync(); document.dispatchEvent(new Event('elder-changed'));
+  });
+  $('#eldExit').addEventListener('click', () => {
+    if (!confirm('از حالت سالمند خارج می‌شوید؟')) return;
+    settings = normalizeSettings({ ...settings, elder: false }); saveSettings(); applySettings(); sync(); document.dispatchEvent(new Event('elder-changed'));
   });
   $('#soundTest').addEventListener('click', async () => {
     const info = $('#soundInfo');
@@ -656,4 +676,4 @@ function closeSheet(id){
 } catch(err){ try { dbg('تنظیمات: ' + err.message); } catch(e){} } })();
 
 /* ---------- تب دارو ---------- */
-try { initMeds({ $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR }); } catch (err) { try { dbg('دارو: ' + err.message); } catch (e) {} }
+try { initMeds({ $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR, getName: () => settings.name, setName: v => window.__yySetName && window.__yySetName(v) }); } catch (err) { try { dbg('دارو: ' + err.message); } catch (e) {} }

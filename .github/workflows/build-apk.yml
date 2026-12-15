@@ -7,6 +7,9 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    env:
+      # 'on' = دکمهٔ برگشت گوشی (بستن برگه/رفتن به صفحهٔ اصلی). اگر ساخت به خاطر MainActivity خطا داد، آن را 'off' کنید.
+      BACK_HANDLER: 'on'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,6 +73,7 @@ jobs:
               protected void handleOnPause() { apply(AudioManager.ADJUST_UNMUTE); }
           }
           JAVA
+          if [ "$BACK_HANDLER" = "on" ]; then
           cat > $D/MainActivity.java <<'JAVA'
           package ir.nudgemate.app;
 
@@ -110,6 +114,22 @@ jobs:
               }
           }
           JAVA
+          else
+          cat > $D/MainActivity.java <<'JAVA'
+          package ir.nudgemate.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(BeepMutePlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
+          fi
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4

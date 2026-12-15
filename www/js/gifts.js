@@ -80,3 +80,6 @@ export function netOf(inValue, outValue){
   const diff = (Number(inValue) || 0) - (Number(outValue) || 0);
   return { value: Math.abs(diff), dir: diff > 0 ? 'in' : diff < 0 ? 'out' : 'even' };
 }
+
+// مبلغ خلاصه برای کارت جمع: «۱۲٫۵ میلیون تومان» یا «۸۵٬۰۰۰ تومان»
+export const brief = n => (n >= 1e6 ? short(n) : money(n)) + ' تومان';

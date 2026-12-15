@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normTime, normalizeMed, normalizeStore, dueOn, dayStatus, streakOf, weekDots, compliance, buildReport, reportDays, reportText,
-  buildProgram, programText, importMeds, encodeCode, decodeCode, sanitizeReport, medAllIds, medMainId, medNagId, medOnceId, isoAddDays, freeN, doseKey, buildLogText, dateLabelFull, planEvery, planPerDay, planTimes, parseMedPhrase, medActiveOn, normSleep, takeCheck, describePlan, normalizePlan, minGapOf } from '../www/js/meds.js';
+  buildProgram, programText, importMeds, encodeCode, decodeCode, sanitizeReport, medAllIds, medMainId, medNagId, medOnceId, isoAddDays, freeN, doseKey, buildLogText, dateLabelFull, slotCounts, planEvery, planPerDay, planTimes, parseMedPhrase, medActiveOn, normSleep, takeCheck, describePlan, normalizePlan, minGapOf } from '../www/js/meds.js';
 
 const mk = (n, times, created = '2026-12-01', name = 'متفورمین') => ({ id: 100 + n, n, name, dose: '۱ قرص', times, created });
 const take = (log, iso, med, time) => { (log[iso] = log[iso] || {})[doseKey(med.id, time)] = new Date(iso + 'T08:00:00').getTime(); };
@@ -184,4 +184,33 @@ test('گزارش متنی: امروز، نخورده‌ها، منتظرها و 
 test('گزارش بدون دارو یا بدون نوبت خطا نمی‌دهد', () => {
   assert.match(buildLogText({ who: '', meds: [], log: {}, todayISO: T, nowTs: Date.now(), days: 7 }), /بدون نام/);
   assert.match(dateLabelFull('2026-12-08'), /سه‌شنبه ۱۷ آذر ۱۴۰۵/);
+});
+
+/* ---------- نوبت‌های قبل از لحظهٔ ثبت دارو ---------- */
+test('دارویی که ساعت ۲۳ ثبت شود، نوبت‌های ۰۷ و ۱۵ همان روز را سررسیدشده نشان نمی‌دهد', () => {
+  const m = mk(1, ['07:00', '15:00', '23:00'], '2026-12-08'); m.since = new Date('2026-12-08T23:00:30').getTime();
+  assert.deepEqual(dueOn([m], '2026-12-08').map(d => d.time), ['23:00']);          // نوبت همان دقیقه هنوز معتبر است
+  assert.equal(dueOn([m], '2026-12-09').length, 3);                                   // از فردا همه
+  const late = mk(2, ['07:00', '15:00', '23:00'], '2026-12-08'); late.since = new Date('2026-12-08T23:05:00').getTime();
+  assert.equal(dueOn([late], '2026-12-08').length, 0);
+  assert.equal(slotCounts(late, '2026-12-08', '23:00'), false);
+});
+test('استریک: روز ثبت دارو با نوبت‌های قبل از ثبت خراب نمی‌شود', () => {
+  const m = mk(1, ['07:00', '23:00'], '2026-12-08'); m.since = new Date('2026-12-08T22:00:00').getTime();
+  const log = {}; take(log, '2026-12-08', m, '23:00');
+  assert.deepEqual(dayStatus([m], log, '2026-12-08'), { due: 1, taken: 1 });
+  assert.equal(streakOf([m], log, '2026-12-08').current, 1);
+});
+test('داروی قدیمی بدون since: لحظهٔ ساخت از id خوانده می‌شود', () => {
+  const ts = new Date('2026-12-08T23:00:00').getTime();
+  const m = normalizeMed({ id: ts, n: 1, name: 'x', times: ['07:00', '23:00'], created: '2026-12-08' }, 1);
+  assert.equal(m.since, ts); assert.deepEqual(dueOn([m], '2026-12-08').map(d => d.time), ['23:00']);
+  assert.equal(normalizeMed({ id: 5, n: 1, name: 'x', times: ['07:00'] }, 1).since, 0);       // idِ آزمایشی؛ بدون محدودیت
+});
+
+test('برنامهٔ دارو: نام فرستنده و گیرنده در متن و کد می‌ماند', () => {
+  const prog = buildProgram('دخترم', [mk(1, ['08:00'])], 'مادربزرگ');
+  assert.match(programText(prog), /برای مادربزرگ از طرف دخترم/);
+  const back = decodeCode(encodeCode('P', prog)).data; assert.equal(back.r, 'مادربزرگ'); assert.equal(back.w, 'دخترم');
+  assert.doesNotMatch(programText(buildProgram('دخترم', [mk(1, ['08:00'])])), /برای .* از طرف/);
 });

@@ -7,7 +7,7 @@
 <script>
 try{var _s=JSON.parse(localStorage.getItem('yadyar.settings.v1')||'{}'),_d=document.documentElement;
 _d.dataset.theme=_s.theme==='dark'||(_s.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
-_d.dataset.font=_s.font==='system'?'system':'vazir';}catch(e){}
+_d.dataset.font=_s.font==='system'?'system':'vazir';_d.dataset.elder=_s.elder===true?'1':'0';}catch(e){}
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -137,6 +137,32 @@ input:focus,select:focus{border-color:var(--ink)}
 #soundRow select{flex:1}
 #soundRow .btn{flex:none;padding:11px 14px}
 .kind.wrap{flex-wrap:wrap}
+/* کارت جمع کادوها (خلاصه) */
+.sumrow{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:3px 0}
+.sumrow.net{border-top:1px solid rgba(255,255,255,.25);margin-top:6px;padding-top:8px;font-size:1rem}
+.sumcard .cap{display:block;font-size:.78rem;opacity:.85;margin-top:4px}
+/* حالت سالمند */
+#elder{display:none}
+html[data-elder="1"] #elder{display:block}
+html[data-elder="1"] .page,html[data-elder="1"] .tabs,html[data-elder="1"] #fab{display:none!important}
+html[data-elder="1"] body{font-size:1.2rem}
+.eld-hello{font-size:1.8rem;margin:14px 2px 6px}
+#eldList{list-style:none;margin:0;padding:0}
+.eld-dose{background:var(--surface);border:2px solid var(--line);border-radius:22px;padding:16px;margin:12px 0}
+.eld-dose.late{border-color:var(--accent)}
+.eld-dose.done{opacity:.75}
+.eld-time{font-size:2.5rem;font-weight:800;color:var(--accent-d);line-height:1.2}
+.eld-name{font-size:1.7rem;font-weight:700;margin:4px 0}
+.eld-sub{font-size:1.15rem;color:var(--mute)}
+.eld-take{display:block;width:100%;margin-top:12px;min-height:80px;border:0;border-radius:20px;font:inherit;font-size:2rem;font-weight:800;background:var(--primary);color:var(--on-primary);cursor:pointer}
+.eld-ok{margin-top:12px;min-height:60px;display:flex;align-items:center;justify-content:center;border:2px solid #2E9E6B;color:#2E9E6B;border-radius:20px;font-size:1.5rem;font-weight:800}
+.eld-actions{display:flex;flex-direction:column;gap:12px;margin:22px 0 10px}
+.btn.big{font-size:1.35rem;padding:18px}
+.eld-exit{display:block;margin:18px auto 6px;background:none;border:0;color:var(--mute);font:inherit;font-size:.95rem;text-decoration:underline;cursor:pointer;padding:10px}
+html[data-elder="1"] .sheet .panel{font-size:1.15rem}
+html[data-elder="1"] .sheet .btn{padding:16px;font-size:1.2rem}
+.chk{display:flex;align-items:center;gap:12px;font-size:1.05rem;cursor:pointer}
+.chk input{width:26px;height:26px;accent-color:var(--primary)}
 /* دارو */
 .streak{background:linear-gradient(145deg,#F77C63,#D9402B);color:#fff;border-radius:var(--r);padding:14px 16px;margin:10px 0}
 .streak .s-top{display:flex;align-items:center;gap:12px;line-height:1.5}
@@ -219,6 +245,15 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
     <ul id="mReports"></ul>
     <p class="foot">این بخش یادآور است و جای توصیهٔ پزشک را نمی‌گیرد.</p>
   </section>
+  <section id="elder" aria-label="حالت سالمند">
+    <h2 class="eld-hello" id="eldHello"></h2>
+    <ul id="eldList"></ul>
+    <div class="eld-actions">
+      <button type="button" class="btn big" id="eldReport">ارسال گزارش</button>
+      <button type="button" class="btn alt big" id="eldRecv">دریافت برنامه</button>
+    </div>
+    <button type="button" class="eld-exit" id="eldExit">خروج از حالت سالمند</button>
+  </section>
   <section class="page" id="pg-gift">
     <div id="gTotals" class="sumcard hidden"></div>
     <input id="gFind" class="search" placeholder="جستجوی نام…" aria-label="جستجوی نام">
@@ -227,6 +262,14 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
 
   <!-- صفحهٔ تنظیمات -->
   <section class="page" id="pg-set">
+    <div class="card">
+      <h3>نام شما</h3>
+      <input id="profName" maxlength="30" placeholder="مثلاً: مریم" aria-label="نام شما">
+    </div>
+    <div class="card">
+      <h3>حالت سالمند</h3>
+      <label class="chk"><input type="checkbox" id="elderToggle"><span>فقط دکمهٔ «خوردم» و ارسال گزارش</span></label>
+    </div>
     <div class="card">
       <h3>نرخ دلار</h3>
       <div class="big" id="usdNow"></div>
@@ -405,6 +448,7 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
   <div class="panel">
     <div class="grab"></div>
     <h2 id="txTitle">ارسال</h2>
+    <div class="hidden" id="txToRow"><label for="txTo">برنامه برای چه کسی است؟</label><input id="txTo" maxlength="30" placeholder="مثلاً: مادربزرگ"></div>
     <div class="kind hidden" id="txRange"><button type="button" data-days="7">۷ روز</button><button type="button" data-days="14">۱۴ روز</button><button type="button" data-days="30">۳۰ روز</button></div>
     <textarea id="txArea" rows="12" readonly></textarea>
     <div class="stack">

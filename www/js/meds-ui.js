@@ -1,7 +1,7 @@
 // رابط و زمان‌بندی تب «دارو»
 import { faNum as fa, toISO } from './gifts.js';
 import { MAX_TIMES, MAX_MEDS, NAG_MS, MED_NAGS, TOL, DOW_NAMES, dayNumber, isoAddDays, dateLabelISO, normTime, normSleep, normalizeStore, normalizeMed, normalizePlan, planTimes,
-  describePlan, medActiveOn, dueOn, takenAt, streakOf, weekDots, compliance, buildReport, reportText, reportDays, buildProgram, programText, importMeds, encodeCode, decodeCode,
+  describePlan, medActiveOn, slotCounts, dueOn, takenAt, streakOf, weekDots, compliance, buildReport, reportText, reportDays, buildProgram, programText, importMeds, encodeCode, decodeCode,
   medMainId, medOnceId, medNagId, medAllIds, freeN, dayState, takeCheck, parseMedPhrase, buildLogText } from './meds.js';
 
 const DOW_ORDER = [6, 0, 1, 2, 3, 4, 5];                     // شنبه … جمعه
@@ -9,14 +9,16 @@ const DOW_SHORT = { 6: 'ش', 0: 'ی', 1: 'د', 2: 'س', 3: 'چ', 4: 'پ', 5: 'ج
 const fh = x => fa(String(Math.round(x * 2) / 2).replace('.', '٫'));      // ساعت با نیم‌واحد
 
 export function initMeds(D){
-  const { $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR } = D;
+  const { $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR, getName = () => '', setName = () => {} } = D;
   const MK = 'yadyar.meds.v1', RK = 'yadyar.reports.v1';
   const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('ذخیره نشد؛ حافظهٔ برنامه پر است.'); } };
   const today = () => { const d = new Date(); return toISO(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
   let S = normalizeStore(load(MK), today());
   let reports = (() => { const r = load(RK); return Array.isArray(r) ? r.slice(0, 10) : []; })();
-  let editing = null, rvCurrent = null, pendingMed = null, pendingTake = null;
+  if (!getName() && S.who) setName(S.who);          // انتقال نام قدیمی به نام عمومی برنامه
+  const addr = () => getName() ? getName() + '، ' : '';
+  let editing = null, rvCurrent = null, pendingMed = null, pendingTake = null, progTo = '';
   const form = { mode: 'every', dm: 'all', dow: new Set() };
   const save = () => put(MK, S);
   const atTime = (iso, hm) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), +hm.slice(0, 2), +hm.slice(3, 5)).getTime();
@@ -35,18 +37,18 @@ export function initMeds(D){
         const pl = med.plan || {}, body = medLabel(med.name, med.dose), simple = !med.end && !(pl.step > 1);
         med.times.forEach((tm, slot) => {
           const hour = +tm.slice(0, 2), minute = +tm.slice(3, 5);
-          if (simple && !pl.days) fixed.push({ id: medMainId(med.n, slot, 0), title: 'وقت دارو', body, schedule: { on: { hour, minute }, allowWhileIdle: true }, ...ch });
-          else if (simple) for (const d of pl.days) fixed.push({ id: medMainId(med.n, slot, d + 1), title: 'وقت دارو', body, schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true }, ...ch });
+          if (simple && !pl.days) fixed.push({ id: medMainId(med.n, slot, 0), title: '💊 ' + addr() + 'وقت دارو است', body, schedule: { on: { hour, minute }, allowWhileIdle: true }, ...ch });
+          else if (simple) for (const d of pl.days) fixed.push({ id: medMainId(med.n, slot, d + 1), title: '💊 ' + addr() + 'وقت دارو است', body, schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true }, ...ch });
           else for (let dd = 0; dd < 21; dd++) {
             const iso = isoAddDays(t0, dd), at = atTime(iso, tm);
-            if (medActiveOn(med, iso) && at > now && !takenAt(S.log, iso, med.id + '|' + tm)) timed.push({ at, item: { id: medOnceId(med.n, slot, dayNumber(iso)), title: 'وقت دارو', body, schedule: { at: new Date(at), allowWhileIdle: true }, ...ch } });
+            if (slotCounts(med, iso, tm) && at > now && !takenAt(S.log, iso, med.id + '|' + tm)) timed.push({ at, item: { id: medOnceId(med.n, slot, dayNumber(iso)), title: '💊 ' + addr() + 'وقت دارو است', body, schedule: { at: new Date(at), allowWhileIdle: true }, ...ch } });
           }
           for (let dd = 0; dd <= 2; dd++) {
             const iso = isoAddDays(t0, dd);
-            if (!medActiveOn(med, iso) || takenAt(S.log, iso, med.id + '|' + tm)) continue;
+            if (!slotCounts(med, iso, tm) || takenAt(S.log, iso, med.id + '|' + tm)) continue;
             const base = atTime(iso, tm);
             for (let k = 1; k <= MED_NAGS; k++) if (base + k * NAG_MS > now)
-              timed.push({ at: base + k * NAG_MS, item: { id: medNagId(med.n, slot, dayNumber(iso), k), title: 'دارویت را خوردی؟', body, schedule: { at: new Date(base + k * NAG_MS), allowWhileIdle: true }, ...ch } });
+              timed.push({ at: base + k * NAG_MS, item: { id: medNagId(med.n, slot, dayNumber(iso), k), title: '⏳ ' + addr() + 'دارویت را خوردی؟', body, schedule: { at: new Date(base + k * NAG_MS), allowWhileIdle: true }, ...ch } });
           }
         });
       }
@@ -65,6 +67,7 @@ export function initMeds(D){
   function render(){
     try {
       const t = today(), now = Date.now(), due = dueOn(S.meds, t);
+      renderElder();
       $('#mStreak').innerHTML = S.meds.length ? streakHTML() : `<div class="s-top">${icons('mi-lg')}<div>داروهایت را اضافه کن تا استریک پایبندی شروع شود.</div></div>`;
       $('#mToday').innerHTML = due.length ? due.map(d => {
         const ts = takenAt(S.log, t, d.key), late = !ts && atTime(t, d.time) < now;
@@ -72,11 +75,23 @@ export function initMeds(D){
         return `<li class="item dose ${ts ? 'done' : ''} ${late ? 'late' : ''}"><div class="dtime">${fa(d.time)}</div><div class="t"><b>${esc(d.name)}</b><small>${esc(d.dose)}${late ? ' · وقتش گذشته' : ''}${ts ? ' · خورده شد ' + fa(hhmm) : ''}</small></div><button type="button" class="take ${ts ? 'on' : ''}" data-take="${esc(d.key)}">${ts ? '✓ خورده شد' : 'خوردم'}</button></li>`;
       }).join('') : `<li class="empty">${S.meds.length ? 'امروز نوبتی نیست.' : 'هنوز دارویی تعریف نشده. دکمهٔ + را بزنید.'}</li>`;
       $('#mList').innerHTML = S.meds.map(m => `<li class="item" data-med="${m.id}"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.dose)}${m.dose ? ' · ' : ''}${esc(describePlan(m))}${describePlan(m) ? ' · ' : ''}ساعت ${m.times.map(fa).join('، ')}${m.end && m.end < t ? ' · پایان یافته' : ''}</small></div><button type="button" class="x" data-medit="${m.id}" aria-label="ویرایش ${esc(m.name)}">ویرایش</button></li>`).join('');
-      if (!$('#mWho').matches(':focus')) $('#mWho').value = S.who;
       $('#mRepHead').classList.toggle('hidden', !reports.length);
       $('#mReports').innerHTML = reports.map((r, i) => `<li class="item" data-rep="${i}"><div class="t"><b>${esc(r.w)}</b><small>تا ${esc(dateLabelISO(r.a))} · 🔥 ${fa(r.c)} روز پیاپی</small></div><button type="button" class="x" data-repopen="${i}">نمایش</button></li>`).join('');
     } catch (e) { /* رندر دارو نباید بقیهٔ اپ را خراب کند */ }
   }
+
+  function renderElder(){
+    try {
+      const t = today(), now = Date.now(), items = dueOn(S.meds, t).map(d => ({ ...d, ts: takenAt(S.log, t, d.key) })).map(d => ({ ...d, late: !d.ts && atTime(t, d.time) < now }));
+      const ordered = items.filter(x => !x.ts).concat(items.filter(x => x.ts));
+      $('#eldHello').textContent = 'سلام' + (getName() ? ' ' + getName() : '') + ' 👋';
+      $('#eldList').innerHTML = ordered.map(x => `<li class="eld-dose ${x.ts ? 'done' : ''} ${x.late ? 'late' : ''}"><div class="eld-time">${fa(x.time)}</div><div class="eld-name">${esc(x.name)}</div><div class="eld-sub">${esc(x.dose)}${x.late ? ' · وقتش رسیده' : ''}</div>${x.ts ? `<div class="eld-ok">✓ خورده شد ${fa(new Date(x.ts).toTimeString().slice(0, 5))}</div>` : `<button type="button" class="eld-take" data-take="${esc(x.key)}">خوردم</button>`}</li>`).join('')
+        || `<li class="empty">${S.meds.length ? 'امروز دارویی ندارید.' : 'دارویی ثبت نشده. «دریافت برنامه» را بزنید.'}</li>`;
+    } catch (e) {}
+  }
+  $('#eldReport').addEventListener('click', () => $('#mSendReport').click());
+  $('#eldRecv').addEventListener('click', () => $('#mRecv').click());
+  document.addEventListener('elder-changed', renderElder);
 
   /* ---------- ثبت خوردن دارو (با تأیید دوباره) ---------- */
   function doTake(key){
@@ -88,21 +103,25 @@ export function initMeds(D){
     const s = streakOf(S.meds, S.log, t), done = dueOn(S.meds, t).every(d => takenAt(S.log, t, d.key));
     toast(done ? (s.current > 1 ? '🔥 آفرین! ' + fa(s.current) + ' روز پیاپی' : 'آفرین! امروز همهٔ داروها را خوردی') : 'ثبت شد');
   }
-  $('#mToday').addEventListener('click', e => {
-    const b = e.target.closest('[data-take]'); if (!b) return;
-    const key = b.dataset.take, t = today(), [mid, tm] = key.split('|'), med = S.meds.find(m => String(m.id) === mid);
+  function requestTake(key, elder){
+    const t = today(), [mid, tm] = key.split('|'), med = S.meds.find(m => String(m.id) === mid);
     if (!med) return;
     if (takenAt(S.log, t, key)) {
+      if (elder) return;                                   // در حالت سالمند ثبت‌شده را نمی‌شود لغو کرد
       if (!confirm('ثبت «خورده شد» لغو شود؟')) return;
       delete S.log[t][key]; save(); render(); schedule(); return;
     }
-    const c = takeCheck(med, S.log, t, Date.now()); pendingTake = key;
+    const c = takeCheck(med, S.log, t, Date.now());
+    if (elder && !c.tooSoon) { doTake(key); return; }       // سالمند: یک لمس کافی است؛ فقط اگر زود بود هشدار
+    pendingTake = key;
     $('#tkBody').innerHTML = `<p><b>${esc(medLabel(med.name, med.dose))}</b><br>نوبت ساعت ${fa(tm)}</p>
       ${c.last ? `<p class="muted">آخرین خوردن ثبت‌شده: ${fa(new Date(c.last).toTimeString().slice(0, 5))} (${fh(c.since)} ساعت پیش)</p>` : ''}
       ${c.tooSoon ? `<p class="warn">⚠ فقط ${fh(c.since)} ساعت از نوبت قبلی گذشته؛ حداقل فاصله برای این برنامه حدود ${fh(c.minHours)} ساعت است.</p>` : ''}
       <p><b>همین الان خوردی؟</b></p>`;
     openSheet('shTake');
-  });
+  }
+  $('#mToday').addEventListener('click', e => { const b = e.target.closest('[data-take]'); if (b) requestTake(b.dataset.take, false); });
+  $('#eldList').addEventListener('click', e => { const b = e.target.closest('[data-take]'); if (b) requestTake(b.dataset.take, true); });
   $('#tkYes').addEventListener('click', () => { const k = pendingTake; pendingTake = null; closeSheet('shTake'); if (k) doTake(k); });
 
   /* ---------- فرم دارو: حالت‌ها، پیش‌نمایش برنامه ---------- */
@@ -179,7 +198,10 @@ export function initMeds(D){
   $('#mcOk').addEventListener('click', async () => {
     const p = pendingMed; if (!p) return;
     const created = editing ? editing.created : today();
-    const raw = { id: editing ? editing.id : Date.now(), n: editing ? editing.n : freeN(S.meds), name: p.name, dose: p.dose, times: p.planned.times, created, plan: p.plan, end: p.plan.course ? isoAddDays(created, p.plan.course - 1) : null };
+    const sig = x => JSON.stringify([x.times, x.plan && [x.plan.mode, x.plan.hours, x.plan.count, x.plan.days, x.plan.step]]);
+    const changed = !editing || sig(editing) !== sig({ times: p.planned.times, plan: p.plan });
+    const raw = { id: editing ? editing.id : Date.now(), n: editing ? editing.n : freeN(S.meds), name: p.name, dose: p.dose, times: p.planned.times, created, plan: p.plan, end: p.plan.course ? isoAddDays(created, p.plan.course - 1) : null,
+      since: changed ? Date.now() : editing.since };      // نوبت‌های قبل از لحظهٔ ثبت/تغییر برنامه سررسید حساب نمی‌شوند
     const med = normalizeMed(raw, raw.n); if (!med) return toast('ذخیره نشد؛ اطلاعات نامعتبر است.');
     if (editing) { await cancelIds(medAllIds(editing.n)); S.meds = S.meds.map(m => m.id === editing.id ? med : m); } else S.meds.push(med);
     pendingMed = null; save(); closeSheet('shMedCheck'); closeSheet('shMed'); render(); toast('ذخیره شد'); schedule();
@@ -197,7 +219,7 @@ export function initMeds(D){
     for (const m of S.meds) {
       if (m.plan.mode === 'manual') continue;
       const r = planTimes(m.plan, S.sleep, m.times); if (!r || r.times.join() === m.times.join()) continue;
-      await cancelIds(medAllIds(m.n)); m.times = r.times; changed++;
+      await cancelIds(medAllIds(m.n)); m.times = r.times; m.since = Date.now(); changed++;
     }
     save(); render(); schedule();
     toast(changed ? 'ساعت ' + fa(changed) + ' دارو با خواب و بیداری جدید تنظیم شد' : 'ذخیره شد');
@@ -257,13 +279,19 @@ export function initMeds(D){
   })();
 
   /* ---------- اشتراک‌گذاری ---------- */
-  const who = () => { S.who = $('#mWho').value.trim().slice(0, 30); save(); return S.who; };
+  const who = () => getName();
   let logDays = 14, textKind = '';
-  const logText = () => buildLogText({ who: S.who, meds: S.meds, log: S.log, todayISO: today(), nowTs: Date.now(), days: logDays });
+  const logText = () => buildLogText({ who: getName(), meds: S.meds, log: S.log, todayISO: today(), nowTs: Date.now(), days: logDays });
   function syncRange(){ document.querySelectorAll('#txRange [data-days]').forEach(b => b.classList.toggle('on', Number(b.dataset.days) === logDays)); }
   $('#txRange').addEventListener('click', e => { const b = e.target.closest('[data-days]'); if (!b) return; logDays = Number(b.dataset.days); syncRange(); $('#txArea').value = logText(); });
-  function openText(title, text, report){
+  function programMessage(){
+    const prog = buildProgram(who(), S.meds, progTo);
+    return programText(prog) + '\n\nبرای ثبت در یادیار: تب «دارو» ← «ثبت برنامهٔ دارویی دریافتی» ← کل این پیام را بچسبانید:\n' + encodeCode('P', prog);
+  }
+  $('#txTo').addEventListener('input', () => { progTo = $('#txTo').value.trim().slice(0, 30); $('#txArea').value = programMessage(); });
+  function openText(title, text, report, program){
     textKind = report ? 'report' : 'program'; $('#txRange').classList.toggle('hidden', !report); if (report) syncRange();
+    $('#txToRow').classList.toggle('hidden', !program); if (program) $('#txTo').value = progTo;
     $('#txTitle').textContent = title; $('#txArea').value = text; $('#txShare').classList.toggle('hidden', !navigator.share); openSheet('shText');
     setTimeout(() => { try { $('#txArea').focus(); $('#txArea').select(); } catch (e) {} }, 250);
   }
@@ -273,8 +301,7 @@ export function initMeds(D){
   });
   $('#mSendProg').addEventListener('click', () => {
     if (!S.meds.length) return toast('اول دارو اضافه کنید.');
-    const prog = buildProgram(who(), S.meds);
-    openText('برنامهٔ دارو برای دیگری', programText(prog) + '\n\nبرای ثبت در یادیار: تب «دارو» ← «ثبت برنامهٔ دارویی دریافتی» ← کل این پیام را بچسبانید:\n' + encodeCode('P', prog));
+    openText('برنامهٔ دارو برای دیگری', programMessage(), false, true);
   });
   $('#txCopy').addEventListener('click', async () => {
     const ta = $('#txArea');
@@ -295,7 +322,7 @@ export function initMeds(D){
   }
   function showProgram(p){
     rvCurrent = p;
-    $('#rvOut').innerHTML = `<div class="rep"><h3>برنامهٔ دارو از طرف ${esc(p.w)}</h3><ul>${p.m.map(x => `<li>💊 ${esc(x.name)}${x.dose ? ' (' + esc(x.dose) + ')' : ''} — ساعت ${x.times.map(fa).join('، ')}</li>`).join('')}</ul>
+    $('#rvOut').innerHTML = `<div class="rep"><h3>برنامهٔ دارو${p.r ? ' برای ' + esc(p.r) : ''} از طرف ${esc(p.w)}</h3><ul>${p.m.map(x => `<li>💊 ${esc(x.name)}${x.dose ? ' (' + esc(x.dose) + ')' : ''} — ساعت ${x.times.map(fa).join('، ')}</li>`).join('')}</ul>
       <button type="button" class="btn" id="rvImport">افزودن به داروهای من</button></div>`;
   }
   $('#mRecv').addEventListener('click', () => { $('#rvIn').value = ''; $('#rvOut').innerHTML = ''; rvCurrent = null; openSheet('shRecv'); });
@@ -308,6 +335,7 @@ export function initMeds(D){
   $('#rvOut').addEventListener('click', e => {
     if (!e.target.closest('#rvImport') || !rvCurrent) return;
     const res = importMeds(S.meds, rvCurrent, today());
+    if (rvCurrent.r && !getName()) setName(rvCurrent.r);        // سالمند بدون تایپ، با نام خودش خطاب می‌شود
     S.meds = res.meds; save(); render(); closeSheet('shRecv');
     toast(res.added ? fa(res.added) + ' دارو اضافه شد' : 'این داروها از قبل ثبت شده‌اند.'); schedule();
   });
