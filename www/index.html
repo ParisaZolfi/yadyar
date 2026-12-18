@@ -192,6 +192,21 @@ html[data-theme="dark"] .mi-lg{background:rgba(27,34,56,.6)}
 .muted{color:var(--mute);font-size:.85rem}
 ul.chk{list-style:none;margin:6px 0;padding:0}ul.chk li{padding:4px 0}ul.chk li.night{color:var(--accent-d)}
 .foot{margin:26px 0 8px;text-align:center;font-size:.8rem;color:var(--mute)}
+.glassbox{display:flex;align-items:center;gap:14px}
+.glassbox>img{width:92px;height:92px;object-fit:contain;flex:none}
+.glassbox .gbig{font-size:1.25rem;font-weight:800;line-height:1.5}
+.wk{display:flex;justify-content:space-between;gap:4px;margin-top:10px}
+.wk img{width:38px;height:38px;object-fit:contain}
+.wk img.none{opacity:.3}
+.sad{width:28px;height:28px;color:#9AA0B4;flex:none}
+.dose.missed{filter:grayscale(1);opacity:.85}
+.dose.missed .dtime{color:#8A8FA3}
+.dose.missed .take{background:transparent;color:var(--mute);border:1px solid var(--line);font-weight:600;min-width:96px}
+.mbanner{list-style:none;background:var(--chip);border-radius:14px;padding:10px 12px;margin:8px 0;font-size:.88rem;color:var(--mute)}
+.mbanner.big{font-size:1.1rem}
+.eld-dose.missed{filter:grayscale(1);opacity:.85}
+.eld-dose.missed .sad{width:40px;height:40px}
+.eld-take.alt{min-height:60px;font-size:1.4rem;background:transparent;color:var(--mute);border:2px solid var(--line)}
 .dose .dtime{font-weight:800;font-size:1.2rem;min-width:3.6rem;color:var(--accent-d)}
 .dose.late{border-color:var(--accent)}
 .dose.done{opacity:.72}
@@ -265,6 +280,10 @@ textarea{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;b
     <div class="card">
       <h3>نام شما</h3>
       <input id="profName" maxlength="30" placeholder="مثلاً: مریم" aria-label="نام شما">
+    </div>
+    <div class="card">
+      <h3>دارو</h3>
+      <label class="chk"><input type="checkbox" id="waterToggle"><span>یادآوری نوشیدن آب با دارو 💧</span></label>
     </div>
     <div class="card">
       <h3>حالت سالمند</h3>

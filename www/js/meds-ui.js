@@ -1,15 +1,16 @@
 // رابط و زمان‌بندی تب «دارو»
 import { faNum as fa, toISO } from './gifts.js';
 import { MAX_TIMES, MAX_MEDS, NAG_MS, MED_NAGS, TOL, DOW_NAMES, dayNumber, isoAddDays, dateLabelISO, normTime, normSleep, normalizeStore, normalizeMed, normalizePlan, planTimes,
-  describePlan, medActiveOn, slotCounts, dueOn, takenAt, streakOf, weekDots, compliance, buildReport, reportText, reportDays, buildProgram, programText, importMeds, encodeCode, decodeCode,
+  describePlan, medActiveOn, slotCounts, dueOn, takenAt, doseState, nextSlotFor, glassState, weekGlasses, streakOf, weekDots, compliance, buildReport, reportText, reportDays, buildProgram, programText, importMeds, encodeCode, decodeCode,
   medMainId, medOnceId, medNagId, medAllIds, freeN, dayState, takeCheck, parseMedPhrase, buildLogText } from './meds.js';
 
+const SAD = '<svg class="sad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-label="از دست رفته"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="M8.5 16c1-1.3 2.2-1.9 3.5-1.9s2.5.6 3.5 1.9"/></svg>';
 const DOW_ORDER = [6, 0, 1, 2, 3, 4, 5];                     // شنبه … جمعه
 const DOW_SHORT = { 6: 'ش', 0: 'ی', 1: 'د', 2: 'س', 3: 'چ', 4: 'پ', 5: 'ج' };
 const fh = x => fa(String(Math.round(x * 2) / 2).replace('.', '٫'));      // ساعت با نیم‌واحد
 
 export function initMeds(D){
-  const { $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR, getName = () => '', setName = () => {} } = D;
+  const { $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR, getName = () => '', setName = () => {}, getWater = () => true } = D;
   const MK = 'yadyar.meds.v1', RK = 'yadyar.reports.v1';
   const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { toast('ذخیره نشد؛ حافظهٔ برنامه پر است.'); } };
@@ -34,7 +35,7 @@ export function initMeds(D){
       if (p.display !== 'granted' || !S.meds.length) return;
       const ch = (await soundChannel()) || {}, now = Date.now(), t0 = today(), fixed = [], timed = [];
       for (const med of S.meds) {
-        const pl = med.plan || {}, body = medLabel(med.name, med.dose), simple = !med.end && !(pl.step > 1);
+        const pl = med.plan || {}, body = medLabel(med.name, med.dose) + (getWater() ? ' 💧' : ''), simple = !med.end && !(pl.step > 1);
         med.times.forEach((tm, slot) => {
           const hour = +tm.slice(0, 2), minute = +tm.slice(3, 5);
           if (simple && !pl.days) fixed.push({ id: medMainId(med.n, slot, 0), title: '💊 ' + addr() + 'وقت دارو است', body, schedule: { on: { hour, minute }, allowWhileIdle: true }, ...ch });
@@ -58,21 +59,24 @@ export function initMeds(D){
   }
 
   /* ---------- نمایش ---------- */
-  const streakHTML = () => {
-    const t = today(), s = streakOf(S.meds, S.log, t), c = compliance(S.meds, S.log, t, 7), dots = weekDots(S.meds, S.log, t);
-    const sym = { ok: '✓', miss: '✗', today: '•', none: '' };
-    return `<div class="s-top"><span class="flame">🔥</span><div><span class="num">${fa(s.current)}</span> روز پیاپی<br><small>بهترین: ${fa(s.best)} روز${c == null ? '' : ' · پایبندی ۷ روز اخیر: ' + fa(c) + '٪'}</small></div></div>
-      <div class="dots" aria-label="هفتهٔ اخیر">${dots.map(d => `<span class="dot ${d.state}" title="${esc(dateLabelISO(d.iso))}">${sym[d.state]}</span>`).join('')}</div>`;
+  const glassImg = st => 'icons/glass-' + (st === 'full' ? 2 : st === 'half' ? 1 : 0) + '.png';
+  const glassHTML = () => {
+    const t = today(), due = dueOn(S.meds, t), taken = due.filter(d => takenAt(S.log, t, d.key)).length, c = compliance(S.meds, S.log, t, 7), wk = weekGlasses(S.meds, S.log, t, 7);
+    return `<div class="glassbox"><img src="${glassImg(glassState(due.length, taken))}" alt=""><div class="gtxt"><div class="gbig">${due.length ? 'امروز ' + fa(taken) + ' از ' + fa(due.length) + ' نوبت' : 'امروز نوبتی نیست'}</div>${c == null ? '' : `<small>پایبندی ۷ روز اخیر: ${fa(c)}٪</small>`}</div></div>
+      <div class="wk" aria-label="هفتهٔ اخیر">${wk.map(d => `<img class="${d.state === 'none' ? 'none' : ''}" src="${glassImg(d.state)}" alt="" title="${esc(dateLabelISO(d.iso))}">`).join('')}</div>`;
   };
+  const nextOf = (medId, now) => { const m = S.meds.find(x => x.id === medId); return m ? nextSlotFor(m, now) : null; };
   function render(){
     try {
       const t = today(), now = Date.now(), due = dueOn(S.meds, t);
       renderElder();
-      $('#mStreak').innerHTML = S.meds.length ? streakHTML() : `<div class="s-top">${icons('mi-lg')}<div>داروهایت را اضافه کن تا استریک پایبندی شروع شود.</div></div>`;
-      $('#mToday').innerHTML = due.length ? due.map(d => {
-        const ts = takenAt(S.log, t, d.key), late = !ts && atTime(t, d.time) < now;
-        const hhmm = ts ? new Date(ts).toTimeString().slice(0, 5) : '';
-        return `<li class="item dose ${ts ? 'done' : ''} ${late ? 'late' : ''}"><div class="dtime">${fa(d.time)}</div><div class="t"><b>${esc(d.name)}</b><small>${esc(d.dose)}${late ? ' · وقتش گذشته' : ''}${ts ? ' · خورده شد ' + fa(hhmm) : ''}</small></div><button type="button" class="take ${ts ? 'on' : ''}" data-take="${esc(d.key)}">${ts ? '✓ خورده شد' : 'خوردم'}</button></li>`;
+      $('#mStreak').innerHTML = S.meds.length ? glassHTML() : `<div class="s-top">${icons('mi-lg')}<div>داروهایت را اضافه کن تا استریک پایبندی شروع شود.</div></div>`;
+      const items = due.map(d => ({ ...d, ts: takenAt(S.log, t, d.key), st: doseState(S.log, t, d.key, d.time, now) }));
+      const missedN = items.filter(x => x.st === 'missed').length;
+      $('#mToday').innerHTML = items.length ? (missedN ? `<li class="mbanner">${fa(missedN)} نوبت بیش از یک ساعت گذشته. برای تصمیم دربارهٔ خوردن، به اطلاعات دارو مراجعه کنید.</li>` : '') + items.map(d => {
+        if (d.st === 'missed') { const nx = nextOf(d.medId, now); return `<li class="item dose missed">${SAD}<div class="dtime">${fa(d.time)}</div><div class="t"><b>${esc(d.name)}</b><small>${esc(d.dose)}${d.dose ? ' · ' : ''}از دست رفت${nx ? ' · نوبت بعدی ' + fa(nx.time) : ''}</small></div><button type="button" class="take" data-take="${esc(d.key)}">الان خوردم</button></li>`; }
+        const hhmm = d.ts ? new Date(d.ts).toTimeString().slice(0, 5) : '';
+        return `<li class="item dose ${d.ts ? 'done' : ''} ${d.st === 'due' ? 'late' : ''}"><div class="dtime">${fa(d.time)}</div><div class="t"><b>${esc(d.name)}</b><small>${esc(d.dose)}${d.st === 'due' ? ' · وقتش رسیده' : ''}${d.ts ? ' · خورده شد ' + fa(hhmm) : ''}</small></div><button type="button" class="take ${d.ts ? 'on' : ''}" data-take="${esc(d.key)}">${d.ts ? '✓ خورده شد' : 'خوردم'}</button></li>`;
       }).join('') : `<li class="empty">${S.meds.length ? 'امروز نوبتی نیست.' : 'هنوز دارویی تعریف نشده. دکمهٔ + را بزنید.'}</li>`;
       $('#mList').innerHTML = S.meds.map(m => `<li class="item" data-med="${m.id}"><div class="t"><b>${esc(m.name)}</b><small>${esc(m.dose)}${m.dose ? ' · ' : ''}${esc(describePlan(m))}${describePlan(m) ? ' · ' : ''}ساعت ${m.times.map(fa).join('، ')}${m.end && m.end < t ? ' · پایان یافته' : ''}</small></div><button type="button" class="x" data-medit="${m.id}" aria-label="ویرایش ${esc(m.name)}">ویرایش</button></li>`).join('');
       $('#mRepHead').classList.toggle('hidden', !reports.length);
@@ -82,11 +86,17 @@ export function initMeds(D){
 
   function renderElder(){
     try {
-      const t = today(), now = Date.now(), items = dueOn(S.meds, t).map(d => ({ ...d, ts: takenAt(S.log, t, d.key) })).map(d => ({ ...d, late: !d.ts && atTime(t, d.time) < now }));
-      const ordered = items.filter(x => !x.ts).concat(items.filter(x => x.ts));
+      const t = today(), now = Date.now();
+      const items = dueOn(S.meds, t).map(d => ({ ...d, ts: takenAt(S.log, t, d.key), st: doseState(S.log, t, d.key, d.time, now) }));
+      const live = items.filter(x => x.st === 'pending' || x.st === 'due'), missed = items.filter(x => x.st === 'missed'), done = items.filter(x => x.st === 'taken');
       $('#eldHello').textContent = 'سلام' + (getName() ? ' ' + getName() : '') + ' 👋';
-      $('#eldList').innerHTML = ordered.map(x => `<li class="eld-dose ${x.ts ? 'done' : ''} ${x.late ? 'late' : ''}"><div class="eld-time">${fa(x.time)}</div><div class="eld-name">${esc(x.name)}</div><div class="eld-sub">${esc(x.dose)}${x.late ? ' · وقتش رسیده' : ''}</div>${x.ts ? `<div class="eld-ok">✓ خورده شد ${fa(new Date(x.ts).toTimeString().slice(0, 5))}</div>` : `<button type="button" class="eld-take" data-take="${esc(x.key)}">خوردم</button>`}</li>`).join('')
-        || `<li class="empty">${S.meds.length ? 'امروز دارویی ندارید.' : 'دارویی ثبت نشده. «دریافت برنامه» را بزنید.'}</li>`;
+      const card = x => {
+        if (x.st === 'taken') return `<li class="eld-dose done"><div class="eld-time">${fa(x.time)}</div><div class="eld-name">${esc(x.name)}</div><div class="eld-ok">✓ خورده شد ${fa(new Date(x.ts).toTimeString().slice(0, 5))}</div></li>`;
+        if (x.st === 'missed') return `<li class="eld-dose missed">${SAD}<div class="eld-time">${fa(x.time)}</div><div class="eld-name">${esc(x.name)}</div><div class="eld-sub">از دست رفت</div><button type="button" class="eld-take alt" data-take="${esc(x.key)}">الان خوردم</button></li>`;
+        return `<li class="eld-dose ${x.st === 'due' ? 'late' : ''}"><div class="eld-time">${fa(x.time)}</div><div class="eld-name">${esc(x.name)}</div><div class="eld-sub">${esc(x.dose)}${x.st === 'due' ? ' · وقتش رسیده' : ''}${getWater() ? ' · 💧 با آب' : ''}</div><button type="button" class="eld-take" data-take="${esc(x.key)}">خوردم</button></li>`;
+      };
+      $('#eldList').innerHTML = items.length ? live.map(card).join('') + (missed.length ? '<li class="mbanner big">نوبت گذشته؛ از پزشک یا داروساز بپرسید یا منتظر نوبت بعد باشید.</li>' + missed.map(card).join('') : '') + done.map(card).join('')
+        : `<li class="empty">${S.meds.length ? 'امروز دارویی ندارید.' : 'دارویی ثبت نشده. «دریافت برنامه» را بزنید.'}</li>`;
     } catch (e) {}
   }
   $('#eldReport').addEventListener('click', () => $('#mSendReport').click());
@@ -100,8 +110,8 @@ export function initMeds(D){
     const slot = med.times.indexOf(tm), dn = dayNumber(t), ids = [];
     for (let k = 1; k <= MED_NAGS; k++) ids.push(medNagId(med.n, slot, dn, k));
     cancelIds(ids);
-    const s = streakOf(S.meds, S.log, t), done = dueOn(S.meds, t).every(d => takenAt(S.log, t, d.key));
-    toast(done ? (s.current > 1 ? '🔥 آفرین! ' + fa(s.current) + ' روز پیاپی' : 'آفرین! امروز همهٔ داروها را خوردی') : 'ثبت شد');
+    const done = dueOn(S.meds, t).every(d => takenAt(S.log, t, d.key));
+    toast(done ? 'آفرین! امروز همهٔ داروها را خوردی 💧' : 'ثبت شد');
   }
   function requestTake(key, elder){
     const t = today(), [mid, tm] = key.split('|'), med = S.meds.find(m => String(m.id) === mid);
@@ -114,9 +124,12 @@ export function initMeds(D){
     const c = takeCheck(med, S.log, t, Date.now());
     if (elder && !c.tooSoon) { doTake(key); return; }       // سالمند: یک لمس کافی است؛ فقط اگر زود بود هشدار
     pendingTake = key;
-    $('#tkBody').innerHTML = `<p><b>${esc(medLabel(med.name, med.dose))}</b><br>نوبت ساعت ${fa(tm)}</p>
+    const now = Date.now(), nx = nextSlotFor(med, now), st = doseState(S.log, t, key, tm, now), ago = (now - (() => { const [h, mi] = tm.split(':'); const d = new Date(); d.setHours(+h, +mi, 0, 0); return d.getTime(); })()) / 36e5;
+    $('#tkBody').innerHTML = `<p><b>${esc(medLabel(med.name, med.dose))}</b><br>نوبت ساعت ${fa(tm)}${st === 'missed' ? ` (${fh(ago)} ساعت پیش)` : ''}</p>
+      ${nx ? `<p class="muted">نوبت بعدی: ساعت ${fa(nx.time)} (${fh(nx.hours)} ساعت دیگر)</p>` : ''}
       ${c.last ? `<p class="muted">آخرین خوردن ثبت‌شده: ${fa(new Date(c.last).toTimeString().slice(0, 5))} (${fh(c.since)} ساعت پیش)</p>` : ''}
       ${c.tooSoon ? `<p class="warn">⚠ فقط ${fh(c.since)} ساعت از نوبت قبلی گذشته؛ حداقل فاصله برای این برنامه حدود ${fh(c.minHours)} ساعت است.</p>` : ''}
+      ${getWater() ? '<p class="muted">💧 با یک لیوان آب</p>' : ''}
       <p><b>همین الان خوردی؟</b></p>`;
     openSheet('shTake');
   }

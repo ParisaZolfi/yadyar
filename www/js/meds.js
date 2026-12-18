@@ -350,8 +350,8 @@ export function buildLogText({ who, meds, log, todayISO, nowTs, days = 14 }){
   L.push('تاریخ گزارش: ' + dateLabelFull(todayISO) + ' ساعت ' + faNum(hm(nowTs)));
   L.push('', 'داروها:');
   for (const m of meds) L.push('• ' + m.name + (m.dose ? ' (' + m.dose + ')' : '') + ' — ' + (describePlan(m) || 'هر روز') + ' — ساعت ' + m.times.map(faNum).join('، '));
-  const st = streakOf(meds, log, todayISO), c = compliance(meds, log, todayISO, 7);
-  L.push('', '🔥 پایبندی پیاپی: ' + faNum(st.current) + ' روز (بهترین: ' + faNum(st.best) + ')' + (c == null ? '' : ' · ۷ روز اخیر: ' + faNum(c) + '٪'));
+  const c = compliance(meds, log, todayISO, 7);
+  if (c != null) L.push('', '🥛 پایبندی ۷ روز اخیر: ' + faNum(c) + '٪');
   const rows = []; let due = 0, taken = 0;
   for (let i = 0; i < days; i++) {
     const iso = isoAddDays(todayISO, -i), d = dueOn(meds, iso); if (!d.length) continue;
@@ -367,4 +367,31 @@ export function buildLogText({ who, meds, log, todayISO, nowTs, days = 14 }){
   L.push(due ? 'جمع ' + faNum(days) + ' روز اخیر: ' + faNum(taken) + ' از ' + faNum(due) + ' نوبت (' + faNum(Math.round(taken * 100 / due)) + '٪)' : 'در این بازه نوبتی ثبت نشده است.');
   if (rows.length) L.push('', ...rows, '', '✓ ساعت خوردن · ✗ نخورده (ساعت برنامه) · ⏳ هنوز وقتش نرسیده');
   return L.join('\n');
+}
+
+
+/* ======================= نوبت‌های از دست رفته و لیوان پایبندی ======================= */
+export const MISSED_MIN = 60;       // بیش از یک ساعت بعد از ساعت نوبت = از دست رفته
+// وضعیت یک نوبت: taken | pending (هنوز نرسیده) | due (تا یک ساعت بعد از ساعتش) | missed (بیشتر از یک ساعت گذشته)
+export function doseState(log, iso, key, time, nowTs){
+  if (takenAt(log, iso, key)) return 'taken';
+  const at = atMs(iso, time);
+  if (nowTs < at) return 'pending';
+  return nowTs - at > MISSED_MIN * 60000 ? 'missed' : 'due';
+}
+// نزدیک‌ترین نوبت بعدیِ یک دارو بعد از لحظهٔ nowTs
+export function nextSlotFor(med, nowTs, maxDays = 14){
+  const d0 = new Date(nowTs), iso0 = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+  for (let i = 0; i < maxDays; i++) {
+    const iso = isoAddDays(iso0, i);
+    for (const t of med.times) if (slotCounts(med, iso, t) && atMs(iso, t) > nowTs) return { iso, time: t, at: atMs(iso, t), hours: (atMs(iso, t) - nowTs) / 36e5 };
+  }
+  return null;
+}
+// لیوان: خالی (هیچ‌کدام)، نیمه (بعضی)، پر (همه)
+export const glassState = (due, taken) => due === 0 ? 'none' : taken === 0 ? 'empty' : taken < due ? 'half' : 'full';
+export function weekGlasses(meds, log, todayISO, n = 7){
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) { const iso = isoAddDays(todayISO, -i), s = dayStatus(meds, log, iso); out.push({ iso, state: glassState(s.due, s.taken), due: s.due, taken: s.taken }); }
+  return out;
 }

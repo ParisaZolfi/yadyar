@@ -636,6 +636,7 @@ function closeSheet(id){
     document.querySelectorAll('[data-font-set]').forEach(b => b.classList.toggle('on', b.dataset.fontSet === settings.font));
     sel.value = settings.sound;
     $('#elderToggle').checked = settings.elder;
+    $('#waterToggle').checked = settings.water;
     if (document.activeElement !== $('#profName')) $('#profName').value = settings.name;
     if (document.activeElement !== $('#mWho')) $('#mWho').value = settings.name;
     $('#soundPlay').disabled = !SOUNDS[settings.sound].file;
@@ -654,6 +655,7 @@ function closeSheet(id){
     if (e.target.checked && !confirm('برنامه به حالت ساده برای سالمند تبدیل می‌شود. برای برگشت، پایین صفحه «خروج از حالت سالمند» را بزنید.')) { e.target.checked = false; return; }
     settings = normalizeSettings({ ...settings, elder: e.target.checked }); saveSettings(); applySettings(); sync(); document.dispatchEvent(new Event('elder-changed'));
   });
+  $('#waterToggle').addEventListener('change', e => { settings = normalizeSettings({ ...settings, water: e.target.checked }); saveSettings(); sync(); document.dispatchEvent(new Event('elder-changed')); });
   $('#eldExit').addEventListener('click', () => {
     if (!confirm('از حالت سالمند خارج می‌شوید؟')) return;
     settings = normalizeSettings({ ...settings, elder: false }); saveSettings(); applySettings(); sync(); document.dispatchEvent(new Event('elder-changed'));
@@ -676,4 +678,4 @@ function closeSheet(id){
 } catch(err){ try { dbg('تنظیمات: ' + err.message); } catch(e){} } })();
 
 /* ---------- تب دارو ---------- */
-try { initMeds({ $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR, getName: () => settings.name, setName: v => window.__yySetName && window.__yySetName(v) }); } catch (err) { try { dbg('دارو: ' + err.message); } catch (e) {} }
+try { initMeds({ $, toast, esc, openSheet, closeSheet, LN, NATIVE, soundChannel, P, SR, getName: () => settings.name, getWater: () => settings.water, setName: v => window.__yySetName && window.__yySetName(v) }); } catch (err) { try { dbg('دارو: ' + err.message); } catch (e) {} }

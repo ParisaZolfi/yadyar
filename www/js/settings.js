@@ -9,7 +9,7 @@ export const SOUNDS = {
   alarm:  { label: 'آلارم', file: 'alarm.wav' },
   bell:   { label: 'ناقوس', file: 'bell.wav' },
 };
-export const DEFAULT_SETTINGS = { theme: 'light', font: 'vazir', sound: 'system', name: '', elder: false };
+export const DEFAULT_SETTINGS = { theme: 'light', font: 'vazir', sound: 'system', name: '', elder: false, water: true };
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -22,6 +22,7 @@ export function normalizeSettings(raw){
     sound: typeof r.sound === 'string' && has(SOUNDS, r.sound) ? r.sound : DEFAULT_SETTINGS.sound,
     name: typeof r.name === 'string' ? r.name.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 30) : '',
     elder: r.elder === true,
+    water: r.water !== false,
   };
 }
 

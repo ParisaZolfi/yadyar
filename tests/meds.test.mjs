@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normTime, normalizeMed, normalizeStore, dueOn, dayStatus, streakOf, weekDots, compliance, buildReport, reportDays, reportText,
-  buildProgram, programText, importMeds, encodeCode, decodeCode, sanitizeReport, medAllIds, medMainId, medNagId, medOnceId, isoAddDays, freeN, doseKey, buildLogText, dateLabelFull, slotCounts, planEvery, planPerDay, planTimes, parseMedPhrase, medActiveOn, normSleep, takeCheck, describePlan, normalizePlan, minGapOf } from '../www/js/meds.js';
+  buildProgram, programText, importMeds, encodeCode, decodeCode, sanitizeReport, medAllIds, medMainId, medNagId, medOnceId, isoAddDays, freeN, doseKey, buildLogText, dateLabelFull, slotCounts, doseState, nextSlotFor, glassState, weekGlasses, MISSED_MIN, planEvery, planPerDay, planTimes, parseMedPhrase, medActiveOn, normSleep, takeCheck, describePlan, normalizePlan, minGapOf } from '../www/js/meds.js';
 
 const mk = (n, times, created = '2026-12-01', name = 'متفورمین') => ({ id: 100 + n, n, name, dose: '۱ قرص', times, created });
 const take = (log, iso, med, time) => { (log[iso] = log[iso] || {})[doseKey(med.id, time)] = new Date(iso + 'T08:00:00').getTime(); };
@@ -213,4 +213,33 @@ test('برنامهٔ دارو: نام فرستنده و گیرنده در متن
   assert.match(programText(prog), /برای مادربزرگ از طرف دخترم/);
   const back = decodeCode(encodeCode('P', prog)).data; assert.equal(back.r, 'مادربزرگ'); assert.equal(back.w, 'دخترم');
   assert.doesNotMatch(programText(buildProgram('دخترم', [mk(1, ['08:00'])])), /برای .* از طرف/);
+});
+
+/* ---------- نوبت از دست رفته ---------- */
+test('وضعیت نوبت: نرسیده، رسیده، از دست رفته، خورده‌شده', () => {
+  const m = mk(1, ['07:00'], '2026-12-08'); const key = doseKey(m.id, '07:00'), at = h => new Date('2026-12-08T' + h).getTime();
+  assert.equal(doseState({}, T, key, '07:00', at('06:59:00')), 'pending');
+  assert.equal(doseState({}, T, key, '07:00', at('07:00:00')), 'due');
+  assert.equal(doseState({}, T, key, '07:00', at('08:00:00')), 'due');             // دقیقاً یک ساعت هنوز مهلت دارد
+  assert.equal(doseState({}, T, key, '07:00', at('08:00:01')), 'missed');
+  const log = {}; take(log, T, m, '07:00'); assert.equal(doseState(log, T, key, '07:00', at('13:00:00')), 'taken');
+  assert.equal(MISSED_MIN, 60);
+});
+test('نوبت بعدی دارو: امروز یا روزهای بعد، با درنظرگرفتن روزهای مصرف', () => {
+  const m = mk(1, ['07:00', '15:00', '23:00'], '2026-12-01'); const now = new Date('2026-12-08T13:30:00').getTime();
+  const n = nextSlotFor(m, now); assert.deepEqual([n.iso, n.time], [T, '15:00']); assert.ok(Math.abs(n.hours - 1.5) < 1e-9);
+  const late = nextSlotFor(m, new Date('2026-12-08T23:30:00').getTime()); assert.deepEqual([late.iso, late.time], ['2026-12-09', '07:00']);
+  const mon = mk(2, ['08:00'], '2026-12-01'); mon.plan = normalizePlan({ days: [1] });                      // فقط دوشنبه‌ها
+  assert.equal(nextSlotFor(mon, now).iso, '2026-12-14');
+  const done = mk(3, ['08:00'], '2026-12-01'); done.end = '2026-12-05'; assert.equal(nextSlotFor(done, now), null);
+});
+test('لیوان پایبندی', () => {
+  assert.deepEqual(['none', 'empty', 'half', 'full'], [glassState(0, 0), glassState(3, 0), glassState(3, 2), glassState(3, 3)]);
+  const m = mk(1, ['07:00', '15:00'], '2026-12-06'); const log = {}; take(log, '2026-12-07', m, '07:00'); take(log, '2026-12-07', m, '15:00'); take(log, T, m, '07:00');
+  const w = weekGlasses([m], log, T, 4).map(x => x.state); assert.deepEqual(w, ['none', 'empty', 'full', 'half']);      // ۵ام بدون دارو، ۶ام نخورده، ۷ام کامل، امروز نیمه
+});
+test('گزارش متنی استریک ندارد و پایبندی دارد', () => {
+  const m = mk(1, ['07:00'], '2026-12-01'); const log = {}; for (const d of ['2026-12-02', '2026-12-03', '2026-12-04']) take(log, d, m, '07:00');
+  const txt = buildLogText({ who: 'x', meds: [m], log, todayISO: T, nowTs: new Date('2026-12-08T12:00:00').getTime(), days: 7 });
+  assert.doesNotMatch(txt, /روز پیاپی|🔥/); assert.match(txt, /🥛 پایبندی ۷ روز اخیر/);
 });

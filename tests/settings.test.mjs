@@ -8,7 +8,7 @@ test('مقدار نامعتبر یا خراب به پیش‌فرض برمی‌گ
   assert.deepEqual(normalizeSettings('x'), DEFAULT_SETTINGS);
 });
 test('مقدار معتبر حفظ می‌شود', () => {
-  assert.deepEqual(normalizeSettings({ theme: 'dark', font: 'system', sound: 'bell', name: '  مریم ', elder: true }), { theme: 'dark', font: 'system', sound: 'bell', name: 'مریم', elder: true });
+  assert.deepEqual(normalizeSettings({ theme: 'dark', font: 'system', sound: 'bell', name: '  مریم ', elder: true }), { theme: 'dark', font: 'system', sound: 'bell', name: 'مریم', elder: true, water: true });
 });
 test('تم خودکار از تنظیم گوشی پیروی می‌کند', () => {
   assert.equal(resolveTheme('system', true), 'dark'); assert.equal(resolveTheme('system', false), 'light');
@@ -22,4 +22,8 @@ test('نام و حالت سالمند: ورودی خراب امن است', () =>
   assert.equal(normalizeSettings({ name: '<b>x</b>'.repeat(20) }).name.includes('<'), false);
   assert.equal(normalizeSettings({ name: 5 }).name, ''); assert.equal(normalizeSettings({ elder: 'yes' }).elder, false);
   assert.equal(normalizeSettings({ name: 'a'.repeat(99) }).name.length, 30);
+});
+
+test('یادآوری آب: پیش‌فرض روشن و فقط false صریح آن را خاموش می‌کند', () => {
+  assert.equal(normalizeSettings(null).water, true); assert.equal(normalizeSettings({ water: false }).water, false); assert.equal(normalizeSettings({ water: 0 }).water, true);
 });
